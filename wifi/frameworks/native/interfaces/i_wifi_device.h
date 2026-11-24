@@ -789,6 +789,18 @@ public:
     {
         return WIFI_OPT_NOT_SUPPORTED;
     }
+
+    /**
+     * @Description get available frequencies by scan band type
+     *
+     * @param band - scan band type, see ScanBandType
+     * @param freqs - get result vector of frequency in MHz
+     * @return ErrCode - operation result
+     */
+    virtual ErrCode GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs)
+    {
+        return WIFI_OPT_NOT_SUPPORTED;
+    }
 };
 }  // namespace Wifi
 }  // namespace OHOS

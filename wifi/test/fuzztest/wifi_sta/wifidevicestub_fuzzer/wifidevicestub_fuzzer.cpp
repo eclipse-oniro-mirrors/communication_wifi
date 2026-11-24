@@ -662,6 +662,20 @@ void OnGet5GHzChannelListFuzzTest()
     OnRemoteRequest(static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_5G_CHANNELLIST), datas);
 }
 
+void OnGetAvailableFreqsByScanBandFuzzTest()
+{
+    MessageParcel datas;
+    if (!datas.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN)) {
+        LOGE("WriteInterfaceToken failed!");
+        return;
+    }
+    int32_t tmpInt = FDP->ConsumeIntegral<int32_t>();
+    std::string tmpBuffer = FDP->ConsumeBytesAsString(NUM_BYTES);
+    datas.WriteInt32(tmpInt);
+    datas.WriteBuffer(tmpBuffer.c_str(), tmpBuffer.size());
+    OnRemoteRequest(static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND), datas);
+}
+
 void OnGetDisconnectedReasonFuzzTest()
 {
     MessageParcel datas;
@@ -1551,6 +1565,7 @@ void WifiDeviceFuzzTest()
     OHOS::Wifi::OnRemoveCandidateConfigFuzzTest();
     OHOS::Wifi::OnIsBandTypeSupportedFuzzTest();
     OHOS::Wifi::OnGet5GHzChannelListFuzzTest();
+    OHOS::Wifi::OnGetAvailableFreqsByScanBandFuzzTest();
     OHOS::Wifi::OnGetDisconnectedReasonFuzzTest();
     OHOS::Wifi::OnSetFrozenAppFuzzTest();
     OHOS::Wifi::OnResetAllFrozenAppFuzzTest();

@@ -84,6 +84,10 @@ void WifiDeviceStub::InitHandleMapEx()
         MessageParcel &data, MessageParcel &reply) { OnIsBandTypeSupported(code, data, reply); };
     handleFuncMap[static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_5G_CHANNELLIST)] = [this](uint32_t code,
         MessageParcel &data, MessageParcel &reply) { OnGet5GHzChannelList(code, data, reply); };
+    handleFuncMap[static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND)] =
+        [this](uint32_t code, MessageParcel &data, MessageParcel &reply) {
+            OnGetAvailableFreqsByScanBand(code, data, reply);
+        };
     handleFuncMap[static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_DISCONNECTED_REASON)] = [this](uint32_t code,
         MessageParcel &data, MessageParcel &reply) { OnGetDisconnectedReason(code, data, reply); };
     handleFuncMap[static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_SET_FROZEN_APP)] = [this](uint32_t code,
@@ -1384,6 +1388,24 @@ void WifiDeviceStub::OnGet5GHzChannelList(uint32_t code, MessageParcel &data, Me
         reply.WriteInt32(size);
         for (unsigned int i = 0; i < size; ++i) {
             reply.WriteInt32(channelList[i]);
+        }
+    }
+    return;
+}
+
+void WifiDeviceStub::OnGetAvailableFreqsByScanBand(uint32_t code, MessageParcel &data, MessageParcel &reply)
+{
+    WIFI_LOGD("run %{public}s code %{public}u, datasize %{public}zu", __func__, code, data.GetRawDataSize());
+    int32_t band = data.ReadInt32();
+    std::vector<int32_t> freqs;
+    ErrCode ret = GetAvailableFreqsByScanBand(band, freqs);
+    reply.WriteInt32(0);
+    reply.WriteInt32(ret);
+    if (ret == WIFI_OPT_SUCCESS) {
+        unsigned int size = freqs.size();
+        reply.WriteInt32(size);
+        for (unsigned int i = 0; i < size; ++i) {
+            reply.WriteInt32(freqs[i]);
         }
     }
     return;

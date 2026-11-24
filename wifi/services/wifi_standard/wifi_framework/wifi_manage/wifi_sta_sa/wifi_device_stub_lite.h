@@ -72,6 +72,7 @@ private:
     void OnSetLowLatencyMode(uint32_t code, IpcIo *req, IpcIo *reply);
     void OnIsBandTypeSupported(uint32_t code, IpcIo *req, IpcIo *reply);
     void OnGet5GHzChannelList(uint32_t code, IpcIo *req, IpcIo *reply);
+    void OnGetAvailableFreqsByScanBand(uint32_t code, IpcIo *req, IpcIo *reply);
 private:
     void ReadEapConfig(IpcIo *req, WifiEapConfig &wifiEapConfig);
     void ReadWifiDeviceConfig(IpcIo *req, WifiDeviceConfig &config);

@@ -440,6 +440,15 @@ public:
     ErrCode Get5GHzChannelList(std::vector<int> &result) override;
 
     /**
+     * @Description get available frequencies by scan band type
+     *
+     * @param band - scan band type, see ScanBandType
+     * @param freqs - get result vector of frequency in MHz
+     * @return ErrCode - operation result
+     */
+    ErrCode GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs) override;
+
+    /**
      * @Description set frozen app
      *
      * @param pidList - pids of frozen app

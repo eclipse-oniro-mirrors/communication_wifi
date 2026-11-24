@@ -2042,6 +2042,32 @@ ErrCode WifiDeviceServiceImpl::Get5GHzChannelList(std::vector<int> &result)
     return WIFI_OPT_SUCCESS;
 }
 
+ErrCode WifiDeviceServiceImpl::GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs)
+{
+    WIFI_LOGI("Enter get available freqs by scan band, band=%{public}d.", band);
+    if (!WifiAuthCenter::IsSystemAccess()) {
+        WIFI_LOGE("GetAvailableFreqsByScanBand: NOT System APP, PERMISSION_DENIED!");
+        return WIFI_OPT_NON_SYSTEMAPP;
+    }
+ 
+    if (WifiPermissionUtils::VerifyGetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("GetAvailableFreqsByScanBand:VerifyGetWifiInfoPermission PERMISSION_DENIED!");
+        return WIFI_OPT_PERMISSION_DENIED;
+    }
+ 
+    if (WifiPermissionUtils::VerifyGetWifiConfigPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("GetAvailableFreqsByScanBand:VerifyGetWifiConfigPermission PERMISSION_DENIED!");
+        return WIFI_OPT_PERMISSION_DENIED;
+    }
+ 
+    // Unsupported band (e.g. 6GHz not managed by WifiChannelHelper yet) returns empty list.
+    if (!WifiChannelHelper::GetInstance().GetAvailableScanFreqs(static_cast<ScanBandType>(band), freqs)) {
+        WIFI_LOGE("GetAvailableFreqsByScanBand: unsupported band=%{public}d", band);
+        freqs.clear();
+    }
+    return WIFI_OPT_SUCCESS;
+}
+
 ErrCode WifiDeviceServiceImpl::StartPortalCertification()
 {
     WIFI_LOGI("Enter StartPortalCertification.");

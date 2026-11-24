@@ -701,6 +701,24 @@ void WifiDeviceStub::OnGet5GHzChannelList(uint32_t code, IpcIo *req, IpcIo *repl
     }
 }
 
+void WifiDeviceStub::OnGetAvailableFreqsByScanBand(uint32_t code, IpcIo *req, IpcIo *reply)
+{
+    WIFI_LOGD("run %{public}s code %{public}u", __func__, code);
+    int32_t band = 0;
+    (void)ReadInt32(req, &band);
+    std::vector<int32_t> freqs;
+    ErrCode ret = GetAvailableFreqsByScanBand(band, freqs);
+    (void)WriteInt32(reply, 0);
+    (void)WriteInt32(reply, ret);
+    if (ret == WIFI_OPT_SUCCESS) {
+        unsigned int size = freqs.size();
+        (void)WriteInt32(reply, size);
+        for (unsigned int i = 0; i < size; ++i) {
+            (void)WriteInt32(reply, freqs[i]);
+        }
+    }
+}
+
 void WifiDeviceStub::InitHandleMapEx()
 {
     handleFuncMap_[static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_REGISTER_CALLBACK_CLIENT)] =
@@ -719,6 +737,8 @@ void WifiDeviceStub::InitHandleMapEx()
         &WifiDeviceStub::OnIsBandTypeSupported;
     handleFuncMap_[static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_5G_CHANNELLIST)] =
         &WifiDeviceStub::OnGet5GHzChannelList;
+    handleFuncMap_[static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND)] =
+        &WifiDeviceStub::OnGetAvailableFreqsByScanBand;
     return;
 }
 void WifiDeviceStub::InitHandleMap()
