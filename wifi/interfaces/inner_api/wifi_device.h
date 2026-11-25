@@ -791,7 +791,7 @@ public:
      */
     virtual ErrCode GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs)
     {
-        return WIFI_OPT_NOT_SUPPORTED;        
+        return WIFI_OPT_NOT_SUPPORTED;
     }
 };
 }  // namespace Wifi

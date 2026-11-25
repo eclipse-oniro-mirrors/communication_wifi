@@ -2078,7 +2078,6 @@ ErrCode WifiDeviceProxy::GetAvailableFreqsByScanBand(int32_t band, std::vector<i
         WIFI_LOGE("failed to `%{public}s`,remote service is died!", __func__);
         return WIFI_OPT_FAILED;
     }
-    constexpr int MAX_FREQ_SIZE = 128;
     MessageOption option;
     MessageParcel data, reply;
     if (!data.WriteInterfaceToken(GetDescriptor())) {
@@ -2094,7 +2093,7 @@ ErrCode WifiDeviceProxy::GetAvailableFreqsByScanBand(int32_t band, std::vector<i
             static_cast<int32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND), error);
         return WIFI_OPT_FAILED;
     }
- 
+
     int exception = reply.ReadInt32();
     if (exception) {
         return WIFI_OPT_FAILED;
@@ -2104,10 +2103,11 @@ ErrCode WifiDeviceProxy::GetAvailableFreqsByScanBand(int32_t band, std::vector<i
         return ErrCode(ret);
     }
     int retSize = reply.ReadInt32();
-    if (retSize > MAX_FREQ_SIZE) {
+    if (retSize < 0 || retSize > MAX_AVAILABLE_FREQ_SIZE) {
         WIFI_LOGE("GetAvailableFreqsByScanBand fail, size error: %{public}d", retSize);
         return WIFI_OPT_FAILED;
     }
+    freqs.clear();
     for (int i = 0; i < retSize; ++i) {
         freqs.emplace_back(reply.ReadInt32());
     }

@@ -67,16 +67,16 @@ static void Parse5GChannels(IpcIo *reply, std::vector<int> &result)
         result.emplace_back(channel);
     }
 }
- 
+
 static void ParseAvailableFreqs(IpcIo *reply, std::vector<int32_t> &result)
 {
     int retSize = 0;
-    constexpr int MAX_FREQ_SIZE = 128;
     (void)ReadInt32(reply, &retSize);
-    if (retSize > MAX_FREQ_SIZE) {
+    if (retSize < 0 || retSize > MAX_AVAILABLE_FREQ_SIZE) {
         WIFI_LOGE("ParseAvailableFreqs fail, size error: %{public}d", retSize);
         return;
     }
+    result.clear();
     for (int i = 0; i < retSize; ++i) {
         int32_t freq = 0;
         (void)ReadInt32(reply, &freq);
@@ -304,7 +304,7 @@ static int IpcCallback(void *owner, int code, IpcIo *reply)
             break;
         }
         case static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND): {
-            ParseAvailableFreqs(reply, *(reinterpret_cast<std::vector<int32_t> *>(data->variable)));
+            ParseAvailableFreqs(reply, *(static_cast<std::vector<int32_t> *>(data->variable)));
             break;
         }
         default:
@@ -1741,11 +1741,11 @@ ErrCode WifiDeviceProxy::GetAvailableFreqsByScanBand(int32_t band, std::vector<i
             __func__, remoteDied_, remote_ == nullptr);
         return WIFI_OPT_FAILED;
     }
- 
+
     IpcIo req;
     char data[IPC_DATA_SIZE_SMALL];
     struct IpcOwner owner = {.exception = -1, .retCode = 0, .variable = nullptr};
- 
+
     IpcIoInit(&req, data, IPC_DATA_SIZE_SMALL, MAX_IPC_OBJ_COUNT);
     if (!WriteInterfaceToken(&req, DECLARE_INTERFACE_DESCRIPTOR_L1, DECLARE_INTERFACE_DESCRIPTOR_L1_LENGTH)) {
         WIFI_LOGE("Write interface token error: %{public}s", __func__);
@@ -1762,11 +1762,11 @@ ErrCode WifiDeviceProxy::GetAvailableFreqsByScanBand(int32_t band, std::vector<i
             static_cast<int32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND), error);
         return WIFI_OPT_FAILED;
     }
- 
+
     if (owner.exception) {
         return WIFI_OPT_FAILED;
     }
- 
+
     return ErrCode(owner.retCode);
 }
 

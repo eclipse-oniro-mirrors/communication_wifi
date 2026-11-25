@@ -417,7 +417,7 @@ public:
      * @return ErrCode - operation result
      */
     ErrCode GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs) override;
- 
+
     /**
      * @Description start portal certification
      *

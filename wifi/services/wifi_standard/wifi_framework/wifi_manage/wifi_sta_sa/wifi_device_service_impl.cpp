@@ -2049,21 +2049,24 @@ ErrCode WifiDeviceServiceImpl::GetAvailableFreqsByScanBand(int32_t band, std::ve
         WIFI_LOGE("GetAvailableFreqsByScanBand: NOT System APP, PERMISSION_DENIED!");
         return WIFI_OPT_NON_SYSTEMAPP;
     }
- 
+
     if (WifiPermissionUtils::VerifyGetWifiInfoPermission() == PERMISSION_DENIED) {
         WIFI_LOGE("GetAvailableFreqsByScanBand:VerifyGetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
- 
+
     if (WifiPermissionUtils::VerifyGetWifiConfigPermission() == PERMISSION_DENIED) {
         WIFI_LOGE("GetAvailableFreqsByScanBand:VerifyGetWifiConfigPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
- 
-    // Unsupported band (e.g. 6GHz not managed by WifiChannelHelper yet) returns empty list.
+
+    // Only SCAN_BAND_24_GHZ / SCAN_BAND_5_GHZ / SCAN_BAND_5_GHZ_DFS_ONLY (and their
+    // BOTH/WITH_DFS combinations) are supported by WifiChannelHelper; any other band
+    // (e.g. 6GHz, or an invalid value) is reported as NOT_SUPPORTED with an empty list.
     if (!WifiChannelHelper::GetInstance().GetAvailableScanFreqs(static_cast<ScanBandType>(band), freqs)) {
         WIFI_LOGE("GetAvailableFreqsByScanBand: unsupported band=%{public}d", band);
         freqs.clear();
+        return WIFI_OPT_NOT_SUPPORTED;
     }
     return WIFI_OPT_SUCCESS;
 }
