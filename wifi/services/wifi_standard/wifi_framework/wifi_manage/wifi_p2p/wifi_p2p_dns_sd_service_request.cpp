@@ -14,9 +14,30 @@
  */
 #include "wifi_p2p_dns_sd_service_request.h"
 #include "wifi_p2p_dns_sd_service_info.h"
+#include <cstdlib>
 
 namespace OHOS {
 namespace Wifi {
+std::string WifiP2pDnsSdServiceRequest::DnsHexToBytes(const std::string &hex)
+{
+    std::string bytes;
+    if ((hex.size() & 1) != 0) {
+        return bytes;
+    }
+    constexpr int hexBase = 16;
+    constexpr int hexPairLen = 2;
+    for (size_t i = 0; i + 1 < hex.size(); i += hexPairLen) {
+        char pair[] = {hex[i], hex[i + 1], '\0'};
+        char *end = nullptr;
+        long value = std::strtol(pair, &end, hexBase);
+        if (end != pair + hexPairLen) {
+            return "";
+        }
+        bytes.push_back(static_cast<char>(value));
+    }
+    return bytes;
+}
+
 WifiP2pDnsSdServiceRequest::WifiP2pDnsSdServiceRequest(const std::string &query)
     : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_BONJOUR, query)
 {}
@@ -26,7 +47,8 @@ WifiP2pDnsSdServiceRequest::WifiP2pDnsSdServiceRequest()
 
 WifiP2pDnsSdServiceRequest::WifiP2pDnsSdServiceRequest(const std::string &dnsQuery, int dnsType, int version)
     : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_BONJOUR,
-          WifiP2pServiceInfo::HexStr2Bin(WifiP2pDnsSdServiceInfo::BuildRequest(dnsQuery, dnsType, version)))
+          WifiP2pDnsSdServiceRequest::DnsHexToBytes(
+              WifiP2pDnsSdServiceInfo::BuildRequest(dnsQuery, dnsType, version)))
 {}
 
 WifiP2pDnsSdServiceRequest WifiP2pDnsSdServiceRequest::Create()

@@ -74,6 +74,14 @@ private:
      * @param version - DNS version
      */
     WifiP2pDnsSdServiceRequest(const std::string &dnsQuery, int dnsType, int version);
+
+    /**
+     * @Description Convert a hexadecimal string to bytes.
+     *
+     * @param hex - hexadecimal text
+     * @return std::string - decoded bytes, empty when the text is invalid
+     */
+    static std::string DnsHexToBytes(const std::string &hex);
 };
 }  // namespace Wifi
 }  // namespace OHOS

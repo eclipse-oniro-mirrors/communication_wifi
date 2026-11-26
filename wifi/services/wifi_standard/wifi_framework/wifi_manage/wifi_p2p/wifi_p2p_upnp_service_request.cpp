@@ -15,7 +15,6 @@
 #include "wifi_p2p_upnp_service_request.h"
 #include "wifi_p2p_msg.h"
 #include "wifi_p2p_upnp_service_info.h"
-#include "securec.h"
 #include "wifi_logger.h"
 
 DEFINE_WIFILOG_P2P_LABEL("WifiP2pUpnpServiceRequest");
@@ -30,7 +29,7 @@ WifiP2pUpnpServiceRequest::WifiP2pUpnpServiceRequest(std::string query)
 {}
 
 WifiP2pUpnpServiceRequest::WifiP2pUpnpServiceRequest(const std::vector<unsigned char> &data)
-    : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_UP_NP, data)
+    : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_UP_NP, std::string(data.begin(), data.end()))
 {}
 
 WifiP2pUpnpServiceRequest WifiP2pUpnpServiceRequest::Create()
@@ -40,21 +39,13 @@ WifiP2pUpnpServiceRequest WifiP2pUpnpServiceRequest::Create()
 
 WifiP2pUpnpServiceRequest WifiP2pUpnpServiceRequest::Create(std::string searchTarget)
 {
-    std::string query;
-    char version[4] = {'\0'};
     if (searchTarget.empty()) {
         WIFI_LOGE("failed, search target can't be nullptr, something wrong may happen.");
     }
-    if (snprintf_s(version, sizeof(version), sizeof(version) - 1, "%02x ", WifiP2pUpnpServiceInfo::VERSION_1_0) < 0) {
-        WIFI_LOGE("ifiP2pUpnpServiceRequest::Create snprintf_s failed.");
-        WifiP2pUpnpServiceRequest retErr;
-        return retErr;
-    }
-    query.append(std::string(version));
-    query.append(WifiP2pServiceInfo::Bin2HexStr(searchTarget));
-    WifiP2pUpnpServiceRequest ret(query);
-
-    return ret;
+    std::vector<unsigned char> query;
+    query.push_back(static_cast<unsigned char>(WifiP2pUpnpServiceInfo::VERSION_1_0));
+    query.insert(query.end(), searchTarget.begin(), searchTarget.end());
+    return WifiP2pUpnpServiceRequest(query);
 }
 }  // namespace Wifi
 }  // namespace OHOS

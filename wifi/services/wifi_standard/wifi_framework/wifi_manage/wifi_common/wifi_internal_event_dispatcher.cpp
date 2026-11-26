@@ -106,8 +106,7 @@ CallbackEventPermissionMap g_CallbackEventPermissionMap = {
         "ohos.permission.GET_WIFI_INFO_INTERNAL") },
     { WIFI_CBK_MSG_P2P_SERVICE_DISCOVERY_RESULT,
         std::make_pair(std::bind(WifiPermissionUtils::VerifyGetWifiInfoPermission),
-        "ohos.permission.GET_WIFI_INFO")
-    }
+        "ohos.permission.GET_WIFI_INFO") },
 };
 
 WifiInternalEventDispatcher &WifiInternalEventDispatcher::GetInstance()
