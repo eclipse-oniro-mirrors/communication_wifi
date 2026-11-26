@@ -26,7 +26,7 @@ WifiP2pDnsSdServiceRequest::WifiP2pDnsSdServiceRequest()
 
 WifiP2pDnsSdServiceRequest::WifiP2pDnsSdServiceRequest(const std::string &dnsQuery, int dnsType, int version)
     : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_BONJOUR,
-          WifiP2pDnsSdServiceInfo::BuildRequest(dnsQuery, dnsType, version))
+          WifiP2pServiceInfo::HexStr2Bin(WifiP2pDnsSdServiceInfo::BuildRequest(dnsQuery, dnsType, version)))
 {}
 
 WifiP2pDnsSdServiceRequest WifiP2pDnsSdServiceRequest::Create()

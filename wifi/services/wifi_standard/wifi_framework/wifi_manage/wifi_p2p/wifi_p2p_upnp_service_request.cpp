@@ -29,6 +29,10 @@ WifiP2pUpnpServiceRequest::WifiP2pUpnpServiceRequest(std::string query)
     : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_UP_NP, query)
 {}
 
+WifiP2pUpnpServiceRequest::WifiP2pUpnpServiceRequest(const std::vector<unsigned char> &data)
+    : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_UP_NP, data)
+{}
+
 WifiP2pUpnpServiceRequest WifiP2pUpnpServiceRequest::Create()
 {
     return WifiP2pUpnpServiceRequest();

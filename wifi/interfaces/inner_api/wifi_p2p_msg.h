@@ -489,6 +489,11 @@ public:
             mQuery.push_back(data.at(i));
         }
     }
+    WifiP2pServiceRequest(P2pServicerProtocolType protocolType, const std::vector<unsigned char> &data)
+        : mProtocolType(protocolType),
+          mTransactionId(0),
+          mQuery(data)
+    {}
     ~WifiP2pServiceRequest()
     {}
     void SetProtocolType(P2pServicerProtocolType serviceProtocolType);

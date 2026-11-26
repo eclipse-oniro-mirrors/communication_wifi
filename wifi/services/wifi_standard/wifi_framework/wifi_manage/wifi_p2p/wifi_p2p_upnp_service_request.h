@@ -55,6 +55,7 @@ protected:
      * @param query - unique query string
      */
     explicit WifiP2pUpnpServiceRequest(std::string query);
+    explicit WifiP2pUpnpServiceRequest(const std::vector<unsigned char> &data);
 };
 }  // namespace Wifi
 }  // namespace OHOS
