@@ -24,10 +24,6 @@ WifiP2pUpnpServiceRequest::WifiP2pUpnpServiceRequest()
     : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_UP_NP, std::string(""))
 {}
 
-WifiP2pUpnpServiceRequest::WifiP2pUpnpServiceRequest(std::string query)
-    : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_UP_NP, query)
-{}
-
 WifiP2pUpnpServiceRequest::WifiP2pUpnpServiceRequest(const std::vector<unsigned char> &data)
     : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_UP_NP, std::string(data.begin(), data.end()))
 {}
@@ -45,7 +41,9 @@ WifiP2pUpnpServiceRequest WifiP2pUpnpServiceRequest::Create(std::string searchTa
     std::vector<unsigned char> query;
     query.push_back(static_cast<unsigned char>(WifiP2pUpnpServiceInfo::VERSION_1_0));
     query.insert(query.end(), searchTarget.begin(), searchTarget.end());
-    return WifiP2pUpnpServiceRequest(query);
+    WifiP2pUpnpServiceRequest ret(query);
+
+    return ret;
 }
 }  // namespace Wifi
 }  // namespace OHOS
