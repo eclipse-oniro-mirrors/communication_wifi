@@ -785,7 +785,11 @@ public:
     /**
      * @Description get available frequencies by scan band type
      *
-     * @param band - scan band type, see ScanBandType
+     * @param band - scan band type, see ScanBandType:
+     *               SCAN_BAND_24_GHZ(1) / SCAN_BAND_5_GHZ(2) / SCAN_BAND_BOTH(3) /
+     *               SCAN_BAND_5_GHZ_DFS_ONLY(4) / SCAN_BAND_5_GHZ_WITH_DFS(6) /
+     *               SCAN_BAND_BOTH_WITH_DFS(7). SCAN_BAND_UNSPECIFIED(0) and any
+     *               other value are unsupported, WIFI_OPT_NOT_SUPPORTED is returned.
      * @param freqs - get result vector of frequency in MHz
      * @return ErrCode - operation result
      */
