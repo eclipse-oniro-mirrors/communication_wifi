@@ -82,6 +82,7 @@ void WifiProChr::ResetChrRecord()
     gatewayMacDiffCnt_ = 0;
     gatewayMacUnknownCnt_ = 0;
     gatewayBssidSimilarCnt_ = 0;
+    sameSsidCnt_ = 0;
     reasonNotSwitchCnt_.clear();
     selectNetResultCnt_.clear();
     wifiProResultCnt_.clear();
@@ -244,6 +245,7 @@ void WifiProChr::RecordWifiProSwitchSuccTime()
 
 void WifiProChr::RecordGatewayInfoBeforeSwitch()
 {
+    lastSsid_.clear();
     int instId = 0;
     IpInfo ipInfo;
     WifiConfigCenter::GetInstance().GetIpInfo(ipInfo, instId);
@@ -259,12 +261,14 @@ void WifiProChr::RecordGatewayInfoBeforeSwitch()
     std::string ifaceName = "wlan0";
     int ret = IpTools::GetGatewayMac(lastGatewayIp_, lastGatewayMac_, ifaceName);
     if (ret != 0) {
+        lastBssid_.clear();
         WIFI_LOGI("RecordGatewayInfoBeforeSwitch Get gateway mac failed");
         return;
     }
     WifiLinkedInfo linkedInfo;
     WifiConfigCenter::GetInstance().GetLinkedInfo(linkedInfo, instId);
     lastBssid_ = linkedInfo.bssid;
+    lastSsid_ = linkedInfo.ssid;
     WIFI_LOGI("RecordGatewayInfoBeforeSwitch  gateway mac %{public}s", MacAnonymize(lastGatewayMac_).c_str());
 }
 
@@ -294,6 +298,8 @@ bool WifiProChr::IsSimilarBssid(std::string &bssid1, std::string &bssid2)
 
 void WifiProChr::RecordGatewayInfoAfterSwitch()
 {
+    std::string lastSsid;
+    lastSsid.swap(lastSsid_);
     int instId = 0;
     IpInfo ipInfo;
     WifiConfigCenter::GetInstance().GetIpInfo(ipInfo, instId);
@@ -315,7 +321,12 @@ void WifiProChr::RecordGatewayInfoAfterSwitch()
         return;
     }
     gatewayIpSameCnt_++;
+    RecordGatewayMacInfo(ipInfo, linkedInfo, gatewayIp, lastSsid);
+}
  
+void WifiProChr::RecordGatewayMacInfo(IpInfo &ipInfo, WifiLinkedInfo &linkedInfo, std::string &gatewayIp,
+    const std::string &lastSsid)
+{
     std::string gatewayMac;
     std::string ifaceName = "wlan0";
     int ret = IpTools::GetGatewayMac(gatewayIp, gatewayMac, ifaceName);
@@ -324,7 +335,8 @@ void WifiProChr::RecordGatewayInfoAfterSwitch()
         DoOneArp(ipInfo, gatewayIp, ifaceName);
         ret = IpTools::GetGatewayMac(gatewayIp, gatewayMac, ifaceName);
     }
-    if (ret != 0 || lastGatewayMac_.empty()) {
+    if (ret != 0 || lastGatewayMac_.empty() || lastGatewayMac_ == macAddrAllZero ||
+        gatewayMac.empty() || gatewayMac == macAddrAllZero) {
         WIFI_LOGI("GatewayInfoAfterSwitch same ip: %{public}s, unknown gateway mac", IpAnonymize(gatewayIp).c_str());
         gatewayMacUnknownCnt_++;
         return;
@@ -336,6 +348,9 @@ void WifiProChr::RecordGatewayInfoAfterSwitch()
         NetworkBlockListManager::GetInstance().UpdateGatewayRelation(lastBssid_, linkedInfo.bssid, true);
         if (IsSimilarBssid(lastBssid_, linkedInfo.bssid)) {
             gatewayBssidSimilarCnt_++;
+        }
+        if (!lastSsid.empty() && lastSsid == linkedInfo.ssid) {
+            sameSsidCnt_++;
         }
     } else {
         WIFI_LOGI("GatewayInfoAfterSwitch same ip %{public}s, diff mac last: %{public}s, now: %{public}s",
@@ -569,6 +584,7 @@ void WifiProChr::FillWifiProStatisticsJsons(cJSON *root)
     cJSON_AddNumberToObject(root, "GATEWAYMAC_DIFF_CNT", gatewayMacDiffCnt_);
     cJSON_AddNumberToObject(root, "GATEWAYMAC_UNKNOWN_CNT", gatewayMacUnknownCnt_);
     cJSON_AddNumberToObject(root, "GATEWAY_BSSID_SIMILAR_CNT", gatewayBssidSimilarCnt_);
+    cJSON_AddNumberToObject(root, "SAME_SSID_CNT", sameSsidCnt_);
     FillSwitchEnhanceStatisticsJson(root);
 }
 
