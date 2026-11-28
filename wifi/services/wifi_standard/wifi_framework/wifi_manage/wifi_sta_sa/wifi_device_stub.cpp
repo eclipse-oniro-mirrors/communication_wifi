@@ -1051,6 +1051,8 @@ void WifiDeviceStub::WriteWifiLinkedInfo(MessageParcel &reply, const WifiLinkedI
 #endif
     reply.WriteBool(wifiInfo.wifiTxRxValid);
     reply.WriteInt32(wifiInfo.nssState);
+    reply.WriteInt32(wifiInfo.rxAvailableBandwidth);
+    reply.WriteInt32(wifiInfo.txAvailableBandwidth);
 }
 
 void WifiDeviceStub::OnGetLinkedInfo(uint32_t code, MessageParcel &data, MessageParcel &reply)

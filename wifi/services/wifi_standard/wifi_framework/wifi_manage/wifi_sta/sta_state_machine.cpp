@@ -85,6 +85,7 @@ namespace Wifi {
 namespace {
 constexpr const char* WIFI_IS_CONNECT_FROM_USER = "persist.wifi.is_connect_from_user";
 constexpr int MAX_CHLOAD = 800;
+constexpr int MAX_CHANNEL_LOAD = 1000;
 constexpr int PRE_ROAM_SCAN_WAIT_TIME_MS = 100;
 constexpr int HIDDEN_SSID_SCAN_WAIT_TIME_MS = 2000;
 #ifdef FEATURE_WIFI_MDM_RESTRICTED_SUPPORT
@@ -93,6 +94,16 @@ constexpr int64_t WIFI_INTERCEPTED_EVENT_ID = 0x03000100;
 constexpr const char *WIFI_INTERCEPTED_EVENT_VERSION = "1.0";
 constexpr int MDM_REPORT_DEDUP_WINDOW_S = 30;
 #endif
+
+static int CalculateAvailableBandwidth(int maxSupportedSpeed, int chload)
+{
+    if (maxSupportedSpeed <= 0) {
+        return 0;
+    }
+    int channelLoad = std::max(0, std::min(chload, MAX_CHANNEL_LOAD));
+    return static_cast<int>(static_cast<int64_t>(maxSupportedSpeed) * (MAX_CHANNEL_LOAD - channelLoad) /
+        MAX_CHANNEL_LOAD);
+}
 
 #ifdef READ_MAC_FROM_OEM
 /*
@@ -372,6 +383,8 @@ void StaStateMachine::InitWifiLinkedInfo()
 #endif
     linkedInfo.wifiTxRxValid = true;
     linkedInfo.nssState = INVALID_NSS_STATE;
+    linkedInfo.rxAvailableBandwidth = 0;
+    linkedInfo.txAvailableBandwidth = 0;
     std::vector<WifiLinkedInfo> emptyMloLinkInfo;
     WifiConfigCenter::GetInstance().SaveMloLinkedInfo(emptyMloLinkInfo, m_instId);
 }
@@ -5345,6 +5358,7 @@ void StaStateMachine::DealSignalPollResult()
     if (linkedInfo.wifiStandard == WIFI_MODE_UNDEFINED) {
         WifiConfigCenter::GetInstance().SetWifiLinkedStandardAndMaxSpeed(linkedInfo);
     }
+    UpdateAvailableBandwidth(signalInfo);
     pLinkedState->UpdateExpandOffset();
     WifiChrUtils::GetInstance().AddSignalPollInfoArray(signalInfo);
     LogSignalInfo(signalInfo);
@@ -6889,20 +6903,30 @@ void StaStateMachine::UpdateRiskTypeAttribute()
     }
 }
 #endif
+void StaStateMachine::UpdateAvailableBandwidth(const WifiSignalPollInfo &signalInfo)
+{
+    linkedInfo.rxAvailableBandwidth = CalculateAvailableBandwidth(linkedInfo.maxSupportedRxLinkSpeed,
+        signalInfo.chload);
+    linkedInfo.txAvailableBandwidth = CalculateAvailableBandwidth(linkedInfo.maxSupportedTxLinkSpeed,
+        signalInfo.chload);
+}
+
 void StaStateMachine::LogSignalInfo(WifiSignalPollInfo &signalInfo)
 {
     WIFI_LOGI("SignalPoll,bssid:%{public}s,ssid:%{public}s,networkId:%{public}d,band:%{public}d,freq:%{public}d,"
         "rssi:%{public}d,noise:%{public}d,chload:%{public}d,snr:%{public}d,ulDelay:%{public}d,txLinkSpeed:%{public}d,"
         "rxLinkSpeed:%{public}d,txBytes:%{public}u,rxBytes:%{public}u,txFailed:%{public}d,txPackets:%{public}d,"
         "rxPackets:%{public}d,wifiCategory:%{public}d, wifiLinkType:%{public}d,GetWifiStandard:%{public}d,"
-        "rxmax:%{public}d,txmax:%{public}d,connState:%{public}d,detState:%{public}d,lastSignal:%{public}d,"
+        "rxmax:%{public}d,txmax:%{public}d,rxAvailableBw:%{public}d,txAvailableBw:%{public}d,"
+        "connState:%{public}d,detState:%{public}d,lastSignal:%{public}d,"
         "chloadSelf:%{public}d,c0Rssi:%{public}d,c1Rssi:%{public}d", MacAnonymize(linkedInfo.bssid).c_str(),
         SsidAnonymize(linkedInfo.ssid).c_str(), linkedInfo.networkId, linkedInfo.band, signalInfo.frequency,
         signalInfo.signal, signalInfo.noise, signalInfo.chload, signalInfo.snr, signalInfo.ulDelay, signalInfo.txrate,
         signalInfo.rxrate, signalInfo.txBytes, signalInfo.rxBytes, signalInfo.txFailed, signalInfo.txPackets,
         signalInfo.rxPackets, static_cast<int>(linkedInfo.supportedWifiCategory),
         static_cast<int>(linkedInfo.wifiLinkType), linkedInfo.wifiStandard, linkedInfo.maxSupportedRxLinkSpeed,
-        linkedInfo.maxSupportedTxLinkSpeed, linkedInfo.connState, linkedInfo.detailedState, lastSignalLevel_,
+        linkedInfo.maxSupportedTxLinkSpeed, linkedInfo.rxAvailableBandwidth, linkedInfo.txAvailableBandwidth,
+        linkedInfo.connState, linkedInfo.detailedState, lastSignalLevel_,
         signalInfo.chloadSelf, signalInfo.c0Rssi, signalInfo.c1Rssi);
 }
 

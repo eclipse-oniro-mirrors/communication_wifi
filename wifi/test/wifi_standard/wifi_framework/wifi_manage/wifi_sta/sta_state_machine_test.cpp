@@ -3152,6 +3152,62 @@ HWTEST_F(StaStateMachineTest, DealSignalPollResultTest, TestSize.Level1)
 }
 
 /**
+ * @tc.name: UpdateAvailableBandwidthTest
+ * @tc.desc: UpdateAvailableBandwidth()
+ * @tc.type: FUNC
+ * @tc.require: issue
+*/
+HWTEST_F(StaStateMachineTest, UpdateAvailableBandwidthTest, TestSize.Level1)
+{
+    pStaStateMachine->linkedInfo.maxSupportedRxLinkSpeed = 1000;
+    pStaStateMachine->linkedInfo.maxSupportedTxLinkSpeed = 2000;
+    WifiSignalPollInfo signalInfo;
+    signalInfo.chload = 400;
+    pStaStateMachine->UpdateAvailableBandwidth(signalInfo);
+    EXPECT_EQ(pStaStateMachine->linkedInfo.rxAvailableBandwidth, 600);
+    EXPECT_EQ(pStaStateMachine->linkedInfo.txAvailableBandwidth, 1200);
+}
+
+/**
+ * @tc.name: UpdateAvailableBandwidthClampTest
+ * @tc.desc: UpdateAvailableBandwidth() clamps channel load
+ * @tc.type: FUNC
+ * @tc.require: issue
+*/
+HWTEST_F(StaStateMachineTest, UpdateAvailableBandwidthClampTest, TestSize.Level1)
+{
+    pStaStateMachine->linkedInfo.maxSupportedRxLinkSpeed = 1000;
+    pStaStateMachine->linkedInfo.maxSupportedTxLinkSpeed = 1000;
+    WifiSignalPollInfo signalInfo;
+    signalInfo.chload = 2000;
+    pStaStateMachine->UpdateAvailableBandwidth(signalInfo);
+    EXPECT_EQ(pStaStateMachine->linkedInfo.rxAvailableBandwidth, 0);
+    EXPECT_EQ(pStaStateMachine->linkedInfo.txAvailableBandwidth, 0);
+
+    signalInfo.chload = -100;
+    pStaStateMachine->UpdateAvailableBandwidth(signalInfo);
+    EXPECT_EQ(pStaStateMachine->linkedInfo.rxAvailableBandwidth, 1000);
+    EXPECT_EQ(pStaStateMachine->linkedInfo.txAvailableBandwidth, 1000);
+}
+
+/**
+ * @tc.name: UpdateAvailableBandwidthNoMaxSpeedTest
+ * @tc.desc: UpdateAvailableBandwidth() returns zero without max speed
+ * @tc.type: FUNC
+ * @tc.require: issue
+*/
+HWTEST_F(StaStateMachineTest, UpdateAvailableBandwidthNoMaxSpeedTest, TestSize.Level1)
+{
+    pStaStateMachine->linkedInfo.maxSupportedRxLinkSpeed = 0;
+    pStaStateMachine->linkedInfo.maxSupportedTxLinkSpeed = 0;
+    WifiSignalPollInfo signalInfo;
+    signalInfo.chload = 400;
+    pStaStateMachine->UpdateAvailableBandwidth(signalInfo);
+    EXPECT_EQ(pStaStateMachine->linkedInfo.rxAvailableBandwidth, 0);
+    EXPECT_EQ(pStaStateMachine->linkedInfo.txAvailableBandwidth, 0);
+}
+
+/**
  * @tc.name: DealSignalPollResultTestPollPeriod1s
  * @tc.desc: DealSignalPollResult()
  * @tc.type: FUNC
