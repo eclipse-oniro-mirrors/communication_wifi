@@ -16,6 +16,7 @@
 #define OHOS_WIFI_P2P_UPNP_SERVICE_REQUEST_H
 
 #include "wifi_p2p_msg.h"
+#include "wifi_errcode.h"
 #include "p2p_macro.h"
 
 namespace OHOS {
@@ -36,6 +37,14 @@ public:
      * @return WifiP2pUpnpServiceRequest
      */
     static WifiP2pUpnpServiceRequest Create(std::string searchTarget);
+
+    /**
+     * @Description Check the search target used by Create(searchTarget).
+     *
+     * @param searchTarget - UPnP search target
+     * @return ErrCode - WIFI_OPT_SUCCESS if valid, otherwise WIFI_OPT_INVALID_PARAM
+     */
+    static ErrCode Check(const std::string &searchTarget);
 
     /**
      * @Description Destroy the WifiP2pUpnpServiceRequest object.

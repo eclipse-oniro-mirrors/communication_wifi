@@ -499,6 +499,11 @@ static void ServiceInfoToJs(const napi_env& env, const WifiP2pServiceInfo& info,
 
 static bool ValidateProtocolType(int protocolType)
 {
+    if (protocolType < 0 ||
+        protocolType > static_cast<int>(P2pServicerProtocolType::SERVICE_TYPE_VENDOR_SPECIFIC)) {
+        WIFI_LOGE("ValidateProtocolType, protocolType %{public}d is invalid.", protocolType);
+        return false;
+    }
     switch (static_cast<P2pServicerProtocolType>(protocolType)) {
         case P2pServicerProtocolType::SERVICE_TYPE_ALL:
         case P2pServicerProtocolType::SERVICE_TYPE_BONJOUR:

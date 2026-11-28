@@ -28,6 +28,14 @@ WifiP2pUpnpServiceRequest::WifiP2pUpnpServiceRequest(const std::vector<unsigned 
     : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_UP_NP, std::string(data.begin(), data.end()))
 {}
 
+ErrCode WifiP2pUpnpServiceRequest::Check(const std::string &searchTarget)
+{
+    if (searchTarget.empty() || searchTarget.size() > WifiP2pUpnpServiceInfo::MAX_UPNP_DEVICE_LEN) {
+        return WIFI_OPT_INVALID_PARAM;
+    }
+    return WIFI_OPT_SUCCESS;
+}
+
 WifiP2pUpnpServiceRequest WifiP2pUpnpServiceRequest::Create()
 {
     return WifiP2pUpnpServiceRequest();

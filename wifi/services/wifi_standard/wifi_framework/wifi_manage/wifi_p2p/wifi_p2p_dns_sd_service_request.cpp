@@ -51,6 +51,26 @@ WifiP2pDnsSdServiceRequest::WifiP2pDnsSdServiceRequest(const std::string &dnsQue
               WifiP2pDnsSdServiceInfo::BuildRequest(dnsQuery, dnsType, version)))
 {}
 
+ErrCode WifiP2pDnsSdServiceRequest::Check(const std::string &serviceType)
+{
+    if (serviceType.empty() || serviceType.size() > WifiP2pDnsSdServiceInfo::MAX_DNS_SD_NAME_LEN) {
+        return WIFI_OPT_INVALID_PARAM;
+    }
+    return WIFI_OPT_SUCCESS;
+}
+
+ErrCode WifiP2pDnsSdServiceRequest::Check(const std::string &instanceName, const std::string &serviceType)
+{
+    if (instanceName.empty() || serviceType.empty()) {
+        return WIFI_OPT_INVALID_PARAM;
+    }
+    if (instanceName.size() > WifiP2pDnsSdServiceInfo::MAX_DNS_SD_NAME_LEN ||
+        serviceType.size() > WifiP2pDnsSdServiceInfo::MAX_DNS_SD_NAME_LEN) {
+        return WIFI_OPT_INVALID_PARAM;
+    }
+    return WIFI_OPT_SUCCESS;
+}
+
 WifiP2pDnsSdServiceRequest WifiP2pDnsSdServiceRequest::Create()
 {
     WifiP2pDnsSdServiceRequest req;

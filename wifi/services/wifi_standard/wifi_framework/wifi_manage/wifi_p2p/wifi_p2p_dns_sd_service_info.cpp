@@ -46,6 +46,9 @@ ErrCode WifiP2pDnsSdServiceInfo::Check(const std::string &instanceName, const st
     const std::map<std::string, std::string> &txtMap, const std::string &svrName)
 {
     (void)txtMap;
+    if (instanceName.empty() || serviceType.empty() || svrName.empty()) {
+        return WIFI_OPT_INVALID_PARAM;
+    }
     if (instanceName.size() > MAX_DNS_SD_NAME_LEN || serviceType.size() > MAX_DNS_SD_NAME_LEN ||
         svrName.size() > MAX_DNS_SD_NAME_LEN) {
         return WIFI_OPT_INVALID_PARAM;

@@ -28,6 +28,7 @@ namespace Wifi {
         static constexpr size_t UPNP_UUID_LEN = 36;
         static constexpr size_t MAX_UPNP_DEVICE_LEN = 255;
         static constexpr size_t MAX_UPNP_SERVICE_NAME_LEN = 63;
+        static constexpr size_t MAX_UPNP_SERVICE_LEN = 512;
         /**
          * @Description Construct a new WifiP2pUpnpServiceInfo object.
          *
