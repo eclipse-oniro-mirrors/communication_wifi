@@ -651,10 +651,18 @@ static bool JsObjToServiceRequest(const napi_env& env, napi_value object, WifiP2
     }
     request.SetProtocolType(static_cast<P2pServicerProtocolType>(protocolType));
 
+    napi_value queryValue = nullptr;
     bool hasProperty = false;
     napi_has_named_property(env, object, "query", &hasProperty);
-    if (!hasProperty) {
-        return true;
+    if (!hasProperty || napi_get_named_property(env, object, "query", &queryValue) != napi_ok) {
+        WIFI_LOGE("Service request query is required.");
+        return false;
+    }
+    napi_typedarray_type arrayType;
+    if (napi_get_typedarray_info(env, queryValue, &arrayType, nullptr, nullptr, nullptr, nullptr) != napi_ok ||
+        arrayType != napi_uint8_array) {
+        WIFI_LOGE("Service request query is not Uint8Array.");
+        return false;
     }
     std::vector<uint8_t> queryBytes = JsObjectToU8Vector(env, object, "query");
     std::vector<unsigned char> query(queryBytes.begin(), queryBytes.end());
@@ -722,7 +730,8 @@ NO_SANITIZE("cfi") napi_value RemoveP2pServiceRequest(napi_env env, napi_callbac
     size_t argc = 1;
     napi_value argv[1];
     NAPI_CALL(env, napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr));
-    WIFI_NAPI_ASSERT_NUM_CODE(env, argc == 1 && wifiP2pPtr != nullptr, WIFI_OPT_INVALID_PARAM, SYSCAP_WIFI_P2P);
+    WIFI_NAPI_ASSERT_NUM_CODE(env, wifiP2pPtr != nullptr, WIFI_OPT_FAILED, SYSCAP_WIFI_P2P);
+    WIFI_NAPI_ASSERT_NUM_CODE(env, argc == 1, WIFI_OPT_INVALID_PARAM, SYSCAP_WIFI_P2P);
     WifiP2pServiceRequest request;
     WIFI_NAPI_ASSERT_NUM_CODE(env, JsObjToServiceRequest(env, argv[0], request),
         WIFI_OPT_INVALID_PARAM, SYSCAP_WIFI_P2P);

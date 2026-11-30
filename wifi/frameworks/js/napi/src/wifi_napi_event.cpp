@@ -982,11 +982,9 @@ void EventRegister::Unregister(const napi_env& env, const std::string& type, nap
     auto iter = g_eventRegisterInfo.find(type);
     if (iter == g_eventRegisterInfo.end()) {
         WIFI_LOGE("Unregister type not registered!");
-        if (handler != nullptr) {
 #ifdef ENABLE_NAPI_WIFI_MANAGER
-            HandleSyncErrCode(env, WIFI_OPT_INVALID_CONFIG, sysCap);
+        HandleSyncErrCode(env, WIFI_OPT_INVALID_CONFIG, sysCap);
 #endif
-        }
         return;
     }
     if (handler != nullptr) {

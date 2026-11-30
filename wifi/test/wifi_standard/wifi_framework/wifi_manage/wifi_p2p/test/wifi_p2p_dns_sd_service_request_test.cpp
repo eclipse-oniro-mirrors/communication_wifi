@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include "wifi_p2p_dns_sd_service_request.h"
+#include "wifi_p2p_dns_sd_service_info.h"
 
 using ::testing::ext::TestSize;
 
@@ -35,12 +36,12 @@ public:
 public:
     void WarpCreate1()
     {
-        WifiP2pDnsSdServiceRequest::Create();
+        WifiP2pDnsSdServiceRequest::Create("", "");
         EXPECT_FALSE(g_errLog.find("processWiTasDecisiveMessage")!=std::string::npos);
     }
     void WarpCreate2()
     {
-        WifiP2pDnsSdServiceRequest::Create("serviceType");
+        WifiP2pDnsSdServiceRequest::Create("", "serviceType");
         EXPECT_FALSE(g_errLog.find("processWiTasDecisiveMessage")!=std::string::npos);
     }
     void WarpCreate3()
@@ -63,6 +64,37 @@ HWTEST_F(WifiP2pDnsSdServiceRequestTest, Create2, TestSize.Level1)
 HWTEST_F(WifiP2pDnsSdServiceRequestTest, Create3, TestSize.Level1)
 {
     WarpCreate3();
+}
+
+HWTEST_F(WifiP2pDnsSdServiceRequestTest, CreateMatchAll, TestSize.Level1)
+{
+    auto request = WifiP2pDnsSdServiceRequest::Create("", "");
+    ASSERT_TRUE(request.has_value());
+    EXPECT_EQ(request->GetProtocolType(), P2pServicerProtocolType::SERVICE_TYPE_BONJOUR);
+    EXPECT_TRUE(request->GetQuery().empty());
+}
+
+HWTEST_F(WifiP2pDnsSdServiceRequestTest, CreatePtrQueryBytes, TestSize.Level1)
+{
+    auto request = WifiP2pDnsSdServiceRequest::Create("", "_ipp._tcp");
+    ASSERT_TRUE(request.has_value());
+    const std::vector<unsigned char> expected = {0x04, 0x5f, 0x69, 0x70, 0x70, 0xc0, 0x0c, 0x00, 0x0c, 0x01};
+    EXPECT_EQ(request->GetQuery(), expected);
+}
+
+HWTEST_F(WifiP2pDnsSdServiceRequestTest, CreateInvalidParam, TestSize.Level1)
+{
+    EXPECT_FALSE(WifiP2pDnsSdServiceRequest::Create("instance", "").has_value());
+    std::string overLen(WifiP2pDnsSdServiceInfo::MAX_DNS_SD_NAME_LEN + 1, 'a');
+    EXPECT_FALSE(WifiP2pDnsSdServiceRequest::Create(overLen, "_ipp._tcp").has_value());
+    EXPECT_FALSE(WifiP2pDnsSdServiceRequest::Create("instance", overLen).has_value());
+}
+
+HWTEST_F(WifiP2pDnsSdServiceRequestTest, DnsHexToBytes, TestSize.Level1)
+{
+    EXPECT_EQ(WifiP2pDnsSdServiceRequest::DnsHexToBytes("00"), std::string(1, '\0'));
+    EXPECT_EQ(WifiP2pDnsSdServiceRequest::DnsHexToBytes("0"), "");
+    EXPECT_EQ(WifiP2pDnsSdServiceRequest::DnsHexToBytes("0g"), "");
 }
 }  // namespace Wifi
 }  // namespace OHOS

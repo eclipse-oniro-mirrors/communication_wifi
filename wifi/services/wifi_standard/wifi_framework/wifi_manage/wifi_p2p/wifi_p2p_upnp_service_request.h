@@ -16,8 +16,9 @@
 #define OHOS_WIFI_P2P_UPNP_SERVICE_REQUEST_H
 
 #include "wifi_p2p_msg.h"
-#include "wifi_errcode.h"
 #include "p2p_macro.h"
+#include <optional>
+#include <string>
 
 namespace OHOS {
 namespace Wifi {
@@ -25,26 +26,13 @@ class WifiP2pUpnpServiceRequest : public WifiP2pServiceRequest {
     FRIEND_GTEST(WifiP2pUpnpServiceRequest);
 public:
     /**
-     * @description Create an upnp service request class.
+     * @Description Create a UPnP service discovery request.
+     * An empty search target matches all services. A target longer than 512 bytes is rejected.
      *
-     * @return WifiP2pUpnpServiceRequest
+     * @param searchTarget - UPnP search target, can be empty
+     * @return std::optional<WifiP2pUpnpServiceRequest>
      */
-    static WifiP2pUpnpServiceRequest Create();
-    /**
-     * @Description Create a WifiP2pUpnpServiceRequest object.
-     *
-     * @param searchTarget - request unique UPNP name
-     * @return WifiP2pUpnpServiceRequest
-     */
-    static WifiP2pUpnpServiceRequest Create(std::string searchTarget);
-
-    /**
-     * @Description Check the search target used by Create(searchTarget).
-     *
-     * @param searchTarget - UPnP search target
-     * @return ErrCode - WIFI_OPT_SUCCESS if valid, otherwise WIFI_OPT_INVALID_PARAM
-     */
-    static ErrCode Check(const std::string &searchTarget);
+    static std::optional<WifiP2pUpnpServiceRequest> Create(const std::string &searchTarget);
 
     /**
      * @Description Destroy the WifiP2pUpnpServiceRequest object.
