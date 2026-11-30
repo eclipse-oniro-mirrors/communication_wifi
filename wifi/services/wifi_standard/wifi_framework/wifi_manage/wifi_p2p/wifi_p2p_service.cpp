@@ -117,10 +117,9 @@ ErrCode WifiP2pService::PutLocalP2pService(const WifiP2pServiceInfo &srvInfo)
 ErrCode WifiP2pService::DeleteLocalP2pService(const WifiP2pServiceInfo &srvInfo)
 {
     WIFI_LOGI("DeleteLocalP2pService");
-    constexpr size_t maxQueryLen = 1024;
     const std::vector<std::string> &queryList = srvInfo.GetQueryList();
     for (auto it = queryList.begin(); it != queryList.end(); ++it) {
-        if (it->size() > maxQueryLen) {
+        if (it->size() > WifiP2pServiceInfo::MAX_QUERY_LEN) {
             WIFI_LOGE("DeleteLocalP2pService invalid param, queryLen=%{public}zu", it->size());
             return ErrCode::WIFI_OPT_INVALID_PARAM;
         }

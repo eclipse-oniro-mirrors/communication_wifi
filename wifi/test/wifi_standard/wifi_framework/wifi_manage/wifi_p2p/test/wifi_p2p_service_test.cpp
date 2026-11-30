@@ -103,10 +103,9 @@ HWTEST_F(WifiP2pServiceTest, DeleteLocalP2pService, TestSize.Level1)
 HWTEST_F(WifiP2pServiceTest, DeleteLocalP2pServiceQueryTooLong, TestSize.Level1)
 {
     WifiP2pServiceInfo srvInfo;
-    constexpr size_t maxQueryLen = 1024;
-    srvInfo.SetQueryList({std::string(maxQueryLen, 'q')});
+    srvInfo.SetQueryList({std::string(WifiP2pServiceInfo::MAX_QUERY_LEN, 'q')});
     EXPECT_EQ(pWifiP2pService->DeleteLocalP2pService(srvInfo), ErrCode::WIFI_OPT_SUCCESS);
-    srvInfo.SetQueryList({std::string(maxQueryLen + 1, 'q')});
+    srvInfo.SetQueryList({std::string(WifiP2pServiceInfo::MAX_QUERY_LEN + 1, 'q')});
     EXPECT_EQ(pWifiP2pService->DeleteLocalP2pService(srvInfo), ErrCode::WIFI_OPT_INVALID_PARAM);
 }
 
