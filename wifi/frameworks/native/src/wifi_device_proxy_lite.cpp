@@ -68,22 +68,6 @@ static void Parse5GChannels(IpcIo *reply, std::vector<int> &result)
     }
 }
 
-static void ParseAvailableFreqs(IpcIo *reply, std::vector<int32_t> &result)
-{
-    int retSize = 0;
-    (void)ReadInt32(reply, &retSize);
-    if (retSize < 0 || retSize > MAX_AVAILABLE_FREQ_SIZE) {
-        WIFI_LOGE("ParseAvailableFreqs fail, size error: %{public}d", retSize);
-        return;
-    }
-    result.clear();
-    for (int i = 0; i < retSize; ++i) {
-        int32_t freq = 0;
-        (void)ReadInt32(reply, &freq);
-        result.emplace_back(freq);
-    }
-}
-
 static void ReadEapConfig(IpcIo *reply, WifiEapConfig &wifiEapConfig)
 {
     size_t readLen;
@@ -301,10 +285,6 @@ static int IpcCallback(void *owner, int code, IpcIo *reply)
         }
         case static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_5G_CHANNELLIST): {
             Parse5GChannels(reply, *(static_cast<std::vector<int> *>(data->variable)));
-            break;
-        }
-        case static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND): {
-            ParseAvailableFreqs(reply, *(static_cast<std::vector<int32_t> *>(data->variable)));
             break;
         }
         default:
@@ -1724,42 +1704,6 @@ ErrCode WifiDeviceProxy::Get5GHzChannelList(std::vector<int> &result)
     if (error != EC_SUCCESS) {
         WIFI_LOGE("Get5GHzChannelList(%{public}d) failed,error code is %{public}d",
             static_cast<int32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_5G_CHANNELLIST), error);
-        return WIFI_OPT_FAILED;
-    }
-
-    if (owner.exception) {
-        return WIFI_OPT_FAILED;
-    }
-
-    return ErrCode(owner.retCode);
-}
-
-ErrCode WifiDeviceProxy::GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs)
-{
-    if (remoteDied_ || remote_ == nullptr) {
-        WIFI_LOGE("failed to %{public}s, remoteDied_: %{public}d, remote_: %{public}d",
-            __func__, remoteDied_, remote_ == nullptr);
-        return WIFI_OPT_FAILED;
-    }
-
-    IpcIo req;
-    char data[IPC_DATA_SIZE_SMALL];
-    struct IpcOwner owner = {.exception = -1, .retCode = 0, .variable = nullptr};
-
-    IpcIoInit(&req, data, IPC_DATA_SIZE_SMALL, MAX_IPC_OBJ_COUNT);
-    if (!WriteInterfaceToken(&req, DECLARE_INTERFACE_DESCRIPTOR_L1, DECLARE_INTERFACE_DESCRIPTOR_L1_LENGTH)) {
-        WIFI_LOGE("Write interface token error: %{public}s", __func__);
-        return WIFI_OPT_FAILED;
-    }
-    (void)WriteInt32(&req, 0);
-    (void)WriteInt32(&req, band);
-    owner.variable = &freqs;
-    owner.funcId = static_cast<int32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND);
-    int error = remote_->Invoke(remote_,
-        static_cast<int32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND), &req, &owner, IpcCallback);
-    if (error != EC_SUCCESS) {
-        WIFI_LOGE("GetAvailableFreqsByScanBand(%{public}d) failed,error code is %{public}d",
-            static_cast<int32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND), error);
         return WIFI_OPT_FAILED;
     }
 
