@@ -940,12 +940,14 @@ ErrCode WifiP2pServiceImpl::QueryLocalP2pServices(std::vector<WifiP2pServiceInfo
     }
     if (!IsP2pServiceRunning()) {
         WIFI_LOGE("P2pService is not running!");
-        return WIFI_OPT_P2P_NOT_OPENED;
+        services.clear();
+        return WIFI_OPT_SUCCESS;
     }
     IP2pService *pService = WifiServiceManager::GetInstance().GetP2pServiceInst();
     if (pService == nullptr) {
         WIFI_LOGE("Get P2P service failed!");
-        return WIFI_OPT_P2P_NOT_OPENED;
+        services.clear();
+        return WIFI_OPT_SUCCESS;
     }
     return pService->QueryLocalP2pServices(services);
 }
