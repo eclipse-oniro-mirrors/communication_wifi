@@ -49,6 +49,12 @@ public:
         WifiP2pDnsSdServiceRequest::Create("instanceName", "serviceType");
         EXPECT_FALSE(g_errLog.find("processWiTasDecisiveMessage")!=std::string::npos);
     }
+    void WarpDnsHexToBytes()
+    {
+        EXPECT_EQ(WifiP2pDnsSdServiceRequest::DnsHexToBytes("00"), std::string(1, '\0'));
+        EXPECT_EQ(WifiP2pDnsSdServiceRequest::DnsHexToBytes("0"), "");
+        EXPECT_EQ(WifiP2pDnsSdServiceRequest::DnsHexToBytes("0g"), "");
+    }
 };
 
 HWTEST_F(WifiP2pDnsSdServiceRequestTest, Create1, TestSize.Level1)
@@ -92,9 +98,7 @@ HWTEST_F(WifiP2pDnsSdServiceRequestTest, CreateInvalidParam, TestSize.Level1)
 
 HWTEST_F(WifiP2pDnsSdServiceRequestTest, DnsHexToBytes, TestSize.Level1)
 {
-    EXPECT_EQ(WifiP2pDnsSdServiceRequest::DnsHexToBytes("00"), std::string(1, '\0'));
-    EXPECT_EQ(WifiP2pDnsSdServiceRequest::DnsHexToBytes("0"), "");
-    EXPECT_EQ(WifiP2pDnsSdServiceRequest::DnsHexToBytes("0g"), "");
+    WarpDnsHexToBytes();
 }
 }  // namespace Wifi
 }  // namespace OHOS
