@@ -439,6 +439,7 @@ public:
      */
     ErrCode Get5GHzChannelList(std::vector<int> &result) override;
 
+#ifndef OHOS_ARCH_LITE
     /**
      * @Description get available frequencies by scan band type
      *
@@ -447,6 +448,7 @@ public:
      * @return ErrCode - operation result
      */
     ErrCode GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs) override;
+#endif
 
     /**
      * @Description set frozen app
