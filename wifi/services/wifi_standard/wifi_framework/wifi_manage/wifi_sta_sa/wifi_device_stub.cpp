@@ -14,6 +14,7 @@
  */
 
 #include "wifi_device_stub.h"
+#include "define.h"
 #include "string_ex.h"
 #include "wifi_logger.h"
 #include "wifi_msg.h"
@@ -1402,9 +1403,14 @@ void WifiDeviceStub::OnGetAvailableFreqsByScanBand(uint32_t code, MessageParcel 
     reply.WriteInt32(0);
     reply.WriteInt32(ret);
     if (ret == WIFI_OPT_SUCCESS) {
-        unsigned int size = freqs.size();
-        reply.WriteInt32(size);
-        for (unsigned int i = 0; i < size; ++i) {
+        size_t size = freqs.size();
+        if (size > MAX_AVAILABLE_FREQ_SIZE) {
+            WIFI_LOGE("OnGetAvailableFreqsByScanBand: size %{public}zu exceeds MAX_AVAILABLE_FREQ_SIZE", size);
+            size = MAX_AVAILABLE_FREQ_SIZE;
+        }
+        int32_t sizeInt = static_cast<int32_t>(size);
+        reply.WriteInt32(sizeInt);
+        for (int32_t i = 0; i < sizeInt; ++i) {
             reply.WriteInt32(freqs[i]);
         }
     }

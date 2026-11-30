@@ -2079,7 +2079,8 @@ ErrCode WifiDeviceProxy::GetAvailableFreqsByScanBand(int32_t band, std::vector<i
         return WIFI_OPT_FAILED;
     }
     MessageOption option;
-    MessageParcel data, reply;
+    MessageParcel data;
+    MessageParcel reply;
     if (!data.WriteInterfaceToken(GetDescriptor())) {
         WIFI_LOGE("Write interface token error: %{public}s", __func__);
         return WIFI_OPT_FAILED;
@@ -2089,8 +2090,7 @@ ErrCode WifiDeviceProxy::GetAvailableFreqsByScanBand(int32_t band, std::vector<i
     int error = Remote()->SendRequest(
         static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND), data, reply, option);
     if (error != ERR_NONE) {
-        WIFI_LOGE("GetAvailableFreqsByScanBand(%{public}d) failed,error code is %{public}d",
-            static_cast<int32_t>(DevInterfaceCode::WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND), error);
+        WIFI_LOGE("GetAvailableFreqsByScanBand(%{public}d) failed,error code is %{public}d", band, error);
         return WIFI_OPT_FAILED;
     }
 
@@ -3021,7 +3021,8 @@ ErrCode WifiDeviceProxy::GetVoWifiDetectPeriod(int &period)
         return WIFI_OPT_FAILED;
     }
     MessageOption option;
-    MessageParcel data, reply;
+    MessageParcel data;
+    MessageParcel reply;
     if (!data.WriteInterfaceToken(GetDescriptor())) {
         WIFI_LOGE("Write interface token error: %{public}s", __func__);
         return WIFI_OPT_FAILED;
