@@ -339,6 +339,8 @@ struct WifiLinkedInfo {
     WifiRiskType riskType;
     bool wifiTxRxValid;
     int nssState; /* Current spatial stream state: -1 = not learned for this link, 0 = SISO, >=1 = MIMO */
+    int rxAvailableBandwidth; /* Downstream remaining available bandwidth, units: Mbps */
+    int txAvailableBandwidth; /* Upstream remaining available bandwidth, units: Mbps */
     WifiLinkedInfo()
     {
         networkId = INVALID_NETWORK_ID;
@@ -381,6 +383,8 @@ struct WifiLinkedInfo {
         riskType = WifiRiskType::INVALID;
         wifiTxRxValid = true;
         nssState = -1;
+        rxAvailableBandwidth = 0;
+        txAvailableBandwidth = 0;
     }
 };
 

@@ -1436,6 +1436,8 @@ void WifiDeviceProxy::ReadLinkedInfo(MessageParcel &reply, WifiLinkedInfo &info)
 #endif
     info.wifiTxRxValid = reply.ReadBool();
     info.nssState = reply.ReadInt32();
+    info.rxAvailableBandwidth = reply.ReadInt32();
+    info.txAvailableBandwidth = reply.ReadInt32();
 }
 
 void WifiDeviceProxy::ReadWifiSignalPollInfo(MessageParcel &reply, std::vector<WifiSignalPollInfo> &wifiSignalPollInfos)

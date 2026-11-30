@@ -811,6 +811,13 @@ private:
      */
     void DealSignalPollResult();
 
+    /**
+     * @Description : Update available bandwidth to LinkedInfo.
+     *
+     * @param  signalInfo - SignalPoll Result
+     */
+    void UpdateAvailableBandwidth(const WifiSignalPollInfo &signalInfo);
+
     void DealMloLinkSignalPollResult();
 
     void UpdateMloLinkedInfoWithSignal(
