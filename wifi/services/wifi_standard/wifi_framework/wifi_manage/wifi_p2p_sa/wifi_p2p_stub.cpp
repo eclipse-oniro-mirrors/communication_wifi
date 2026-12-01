@@ -21,6 +21,9 @@
 #include "wifi_common_def.h"
 #include "wifi_manager_service_ipc_interface_code.h"
 #include "ipc_skeleton.h"
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+#include "p2p_admission_policy.h"
+#endif
 
 DEFINE_WIFILOG_P2P_LABEL("WifiP2pStub");
 

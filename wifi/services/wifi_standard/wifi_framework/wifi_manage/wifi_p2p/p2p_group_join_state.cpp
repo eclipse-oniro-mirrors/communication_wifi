@@ -15,7 +15,9 @@
 #include "p2p_group_join_state.h"
 #include "wifi_p2p_hal_interface.h"
 #include "p2p_state_machine.h"
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
 #include "p2p_admission_policy.h"
+#endif
 #include "wifi_logger.h"
 
 DEFINE_WIFILOG_P2P_LABEL("P2pGroupJoinState");

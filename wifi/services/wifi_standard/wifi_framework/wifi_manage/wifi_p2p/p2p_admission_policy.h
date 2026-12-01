@@ -23,6 +23,8 @@
 
 namespace OHOS {
 namespace WIFI {
+const int MAX_P2P_ADMISSION_LIST_SIZE = 100;
+
 class P2pAdmissionPolicy {
 public:
     static P2pAdmissionPolicy &GetInstance();
