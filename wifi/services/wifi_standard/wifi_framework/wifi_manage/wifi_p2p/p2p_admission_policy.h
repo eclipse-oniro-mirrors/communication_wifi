@@ -1,5 +1,5 @@
 /*
- * Copyright (C) 2021-2022 Huawei Device Co., Ltd.
+ * Copyright (C) 2026 Huawei Device Co., Ltd.
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
  * You may obtain a copy of the License at
@@ -22,17 +22,43 @@
 #include <vector>
 
 namespace OHOS {
-namespace WIFI {
+namespace Wifi {
 const int MAX_P2P_ADMISSION_LIST_SIZE = 100;
 
+/**
+ * @Description Admission policy of the p2p group. The devices in the whitelist join the group
+ * without user confirmation, the devices in the blacklist are removed from the group.
+ *
+ * @note The policy is kept in memory only. It becomes empty once the wifi service restarts, so the
+ * caller has to set it again after a restart.
+ */
 class P2pAdmissionPolicy {
 public:
     static P2pAdmissionPolicy &GetInstance();
 
-    void SetPolicy(const std::vector<std::string> & autoAcceptAddrs, const std::vector<std::string> & denieAddrs);
+    /**
+     * @Description Replace the whole policy. Every address is normalized to lower case with ':'
+     * separators, and the entries that are not a valid device address are dropped.
+     *
+     * @param autoAcceptAddrs - device address allowed to join without user confirmation
+     * @param denieAddrs - device address denied from connecting to the group
+     */
+    void SetPolicy(const std::vector<std::string> &autoAcceptAddrs, const std::vector<std::string> &denieAddrs);
 
-    bool IsInWhilelist(const std::string &devAddr);
+    /**
+     * @Description Check whether the device is allowed to join the group without user confirmation.
+     *
+     * @param devAddr - device address
+     * @return true - in the whitelist; false - not in the whitelist or invalid address
+     */
+    bool IsInWhitelist(const std::string &devAddr);
 
+    /**
+     * @Description Check whether the device is denied from connecting to the group.
+     *
+     * @param devAddr - device address
+     * @return true - in the blacklist; false - not in the blacklist or invalid address
+     */
     bool IsInBlacklist(const std::string &devAddr);
 
 private:
@@ -45,7 +71,7 @@ private:
     std::vector<std::string> whitelist_;
     std::vector<std::string> blacklist_;
 };
-} //namespace WIFI
+} //namespace Wifi
 } //namespace OHOS
 #endif
 #endif

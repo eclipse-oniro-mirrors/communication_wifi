@@ -172,6 +172,13 @@ ohos_unittest("wifi_p2p_test") {
   if (wifi_feature_with_go_simulation_ap) {
     defines += [ "FEATURE_WITH_GO_SIMULATION_AP" ]
   }
+  if (wifi_feature_p2p_admission) {
+    defines += [ "FEATURE_P2P_ADMISSION_SUPPORT" ]
+    sources += [
+      "$WIFI_ROOT_DIR/services/wifi_standard/wifi_framework/wifi_manage/wifi_p2p/p2p_admission_policy.cpp",
+      "p2p_admission_policy_test.cpp",
+    ]
+  }
   part_name = "wifi"
   subsystem_name = "communication"
 }
