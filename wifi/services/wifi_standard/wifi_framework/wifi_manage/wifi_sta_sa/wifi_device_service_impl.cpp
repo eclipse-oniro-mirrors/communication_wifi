@@ -2044,6 +2044,7 @@ ErrCode WifiDeviceServiceImpl::Get5GHzChannelList(std::vector<int> &result)
 
 ErrCode WifiDeviceServiceImpl::GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs)
 {
+    freqs.clear();
     WIFI_LOGI("Enter get available freqs by scan band, band=%{public}d.", band);
     if (!WifiAuthCenter::IsSystemAccess()) {
         WIFI_LOGE("GetAvailableFreqsByScanBand: NOT System APP, PERMISSION_DENIED!");
@@ -2060,22 +2061,17 @@ ErrCode WifiDeviceServiceImpl::GetAvailableFreqsByScanBand(int32_t band, std::ve
         return WIFI_OPT_PERMISSION_DENIED;
     }
 
-    // Only SCAN_BAND_24_GHZ / SCAN_BAND_5_GHZ / SCAN_BAND_BOTH / SCAN_BAND_5_GHZ_DFS_ONLY /
-    // SCAN_BAND_5_GHZ_WITH_DFS / SCAN_BAND_BOTH_WITH_DFS are valid ScanBandType values;
-    // any other value (e.g. 6GHz mask, or an invalid value like the hole value 5) is
-    // rejected as INVALID_PARAM, and a channel-helper failure returns WIFI_OPT_FAILED.
-    if ((band < static_cast<int32_t>(ScanBandType::SCAN_BAND_24_GHZ) ||
-            band > static_cast<int32_t>(ScanBandType::SCAN_BAND_5_GHZ_DFS_ONLY)) &&
+    if (band != static_cast<int32_t>(ScanBandType::SCAN_BAND_24_GHZ) &&
+        band != static_cast<int32_t>(ScanBandType::SCAN_BAND_5_GHZ) &&
+        band != static_cast<int32_t>(ScanBandType::SCAN_BAND_BOTH) &&
+        band != static_cast<int32_t>(ScanBandType::SCAN_BAND_5_GHZ_DFS_ONLY) &&
         band != static_cast<int32_t>(ScanBandType::SCAN_BAND_5_GHZ_WITH_DFS) &&
         band != static_cast<int32_t>(ScanBandType::SCAN_BAND_BOTH_WITH_DFS)) {
-        WIFI_LOGE("GetAvailableFreqsByScanBand: invalid band=%{public}d", band);
-        freqs.clear();
+        WIFI_LOGE("GetAvailableFreqsByScanBand: unsupported band=%{public}d", band);
         return WIFI_OPT_INVALID_PARAM;
     }
-    freqs.clear();
     if (!WifiChannelHelper::GetInstance().GetAvailableScanFreqs(static_cast<ScanBandType>(band), freqs)) {
         WIFI_LOGE("GetAvailableFreqsByScanBand: get available scan freqs failed, band=%{public}d", band);
-        freqs.clear();
         return WIFI_OPT_FAILED;
     }
     return WIFI_OPT_SUCCESS;
