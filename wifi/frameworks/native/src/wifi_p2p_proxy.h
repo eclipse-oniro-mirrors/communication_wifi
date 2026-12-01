@@ -166,8 +166,8 @@ public:
      * @param denieAddrs - device address denied from connecting to the group
      * @return ErrCode - operation result
      */
-    ErrCode SetP2pGroupConnectPolicy(const std::vector<std::string> & autoAcceptAddrs,
-        const std::vector<std::string> & denieAddrs) override;
+    ErrCode SetP2pGroupConnectPolicy(const std::vector<std::string> &autoAcceptAddrs,
+        const std::vector<std::string> &denieAddrs) override;
 #endif
 
     /**

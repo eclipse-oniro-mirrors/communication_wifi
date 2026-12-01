@@ -706,8 +706,8 @@ ErrCode WifiP2pProxy::RemoveGroupClient(const GcInfo &info)
 }
 
 #ifdef FEATURE_P2P_ADMISSION_SUPPORT
-ErrCode WifiP2pProxy::SetP2pGroupConnectPolicy(const std::vector<std::string> & autoAcceptAddrs,
-    const std::vector<std::string> & denieAddrs)
+ErrCode WifiP2pProxy::SetP2pGroupConnectPolicy(const std::vector<std::string> &autoAcceptAddrs,
+    const std::vector<std::string> &denieAddrs)
 {
     if (mRemoteDied) {
         WIFI_LOGW("failed to `%{public}s`,remote service is died!", __func__);

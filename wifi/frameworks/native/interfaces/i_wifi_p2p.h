@@ -539,8 +539,8 @@ public:
      * @param denieAddrs - device address denied from connecting to the group
      * @return ErrCode - operation result
      */
-    virtual ErrCode SetP2pGroupConnectPolicy(const std::vector<std::string> & autoAcceptAddrs,
-        const std::vector<std::string> & denieAddrs) = 0;
+    virtual ErrCode SetP2pGroupConnectPolicy(const std::vector<std::string> &autoAcceptAddrs,
+        const std::vector<std::string> &denieAddrs) = 0;
 #endif
 
 public:

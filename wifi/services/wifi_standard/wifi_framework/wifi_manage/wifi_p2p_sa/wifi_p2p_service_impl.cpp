@@ -523,8 +523,8 @@ ErrCode WifiP2pServiceImpl::RemoveGroupClient(const GcInfo &info)
 }
 
 #ifdef FEATURE_P2P_ADMISSION_SUPPORT
-ErrCode WifiP2pServiceImpl::SetP2pGroupConnectPolicy(const std::vector<std::string> & autoAcceptAddrs,
-    const std::vector<std::string> & denieAddrs)
+ErrCode WifiP2pServiceImpl::SetP2pGroupConnectPolicy(const std::vector<std::string> &autoAcceptAddrs,
+    const std::vector<std::string> &denieAddrs)
 {
     WIFI_LOGI("SetP2pGroupConnectPolicy autoAccept %{public}zu denied %{public}zu",
         autoAcceptAddrs.size(), denieAddrs.size());
