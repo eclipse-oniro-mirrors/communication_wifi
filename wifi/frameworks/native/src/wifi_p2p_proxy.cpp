@@ -705,6 +705,46 @@ ErrCode WifiP2pProxy::RemoveGroupClient(const GcInfo &info)
     return ErrCode(reply.ReadInt32());
 }
 
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+ErrCode WifiP2pProxy::SetP2pGroupConnectPolicy(const std::vector<std::string> & autoAcceptAddrs,
+    const std::vector<std::string> & denieAddrs)
+{
+    if (mRemoteDied) {
+        WIFI_LOGW("failed to `%{public}s`,remote service is died!", __func__);
+        return WIFI_OPT_FAILED;
+    }
+    MessageOption option;
+    MessageParcel data;
+    MessageParcel reply;
+    if (!data.WriteInterfaceToken(GetDescriptor())) {
+        WIFI_LOGE("Write interface token error: %{public}s", __func__);
+        return WIFI_OPT_FAILED;
+    }
+    data.WriteInt32(0);
+    data.WriteInt32(static_cast<int32_t>(autoAcceptAddrs.size()));
+    for (const auto &addr : autoAcceptAddrs) {
+        data.WriteString(addr);
+    }
+    data.WriteInt32(static_cast<int32_t>(denieAddrs.size()));
+    for (const auto &addr : denieAddrs) {
+        data.WriteString(addr);
+    }
+
+    int error = Remote()->SendRequest(static_cast<uint32_t>(P2PInterfaceCode::WIFI_SVR_CMD_P2P_SET_CONNECT_POLICY),
+        data, reply, option);
+    if (error != ERR_NONE) {
+        WIFI_LOGE("Set Attr(%{public}d) failed,error code is %{public}d",
+            static_cast<int32_t>(P2PInterfaceCode::WIFI_SVR_CMD_P2P_SET_CONNECT_POLICY), error);
+        return WIFI_OPT_FAILED;
+    }
+    int exception = reply.ReadInt32();
+    if (exception) {
+        return WIFI_OPT_FAILED;
+    }
+    return ErrCode(reply.ReadInt32());
+}
+#endif
+
 ErrCode WifiP2pProxy::DeleteGroup(const WifiP2pGroupInfo &group)
 {
     if (mRemoteDied) {

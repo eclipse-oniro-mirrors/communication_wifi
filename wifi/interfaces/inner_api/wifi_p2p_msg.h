@@ -170,6 +170,10 @@ struct GcInfo {
     std::string host;
 };
 
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+inline const int MAX_P2P_ADMISSION_LIST_SIZE = 100;
+#endif
+
 enum class GroupOwnerBand { GO_BAND_AUTO, GO_BAND_2GHZ, GO_BAND_5GHZ };
 inline const int MAX_WFD_SUBELEMS = 12;
 const char DeviceInfoSubelemLenHex[] = {"0006"};

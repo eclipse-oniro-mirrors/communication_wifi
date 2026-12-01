@@ -22,6 +22,9 @@
 #ifdef FEATURE_VAP_CSA_FOLLOW
 #include "wifi_common_event_helper.h"
 #endif
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+#include "p2p_admission_policy.h"
+#endif
 
 DEFINE_WIFILOG_P2P_LABEL("GroupFormedState");
 
@@ -293,6 +296,15 @@ bool GroupFormedState::ProcessConnectEvt(const InternalMessagePtr msg) const
         WifiP2PHalInterface::GetInstance().SetP2pGroupIdle(groupManager.GetCurrentGroup().GetInterface(), 0)) {
         WIFI_LOGE("fail to set GO Idle time.");
     }
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+    if (P2pAdmissionPolicy::GetInstance().IsInBlacklist(device.GetDeviceAddress())) {
+        WIFI_LOGW("blacklist hit, remove group client: %{private}s", device.GetDeviceAddress().c_str());
+        if (WifiP2PHalInterface::GetInstance().GroupClientRemove(device.GetDeviceAddress())) {
+            WIFI_LOGW("blacklist kick failed: %{private}s", device.GetDeviceAddress().c_str());
+        }
+        return EXECUTED;
+    }
+#endif
     device.SetP2pDeviceStatus(P2pDeviceStatus::PDS_CONNECTED);
     deviceManager.UpdateDeviceStatus(device);
     deviceManager.UpdateGroupAddress(device);

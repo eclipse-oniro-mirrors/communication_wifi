@@ -234,6 +234,9 @@ enum class  P2PInterfaceCode {
 
     /* 新增WIFI_SVR_CMD_类code，请在此下方添加 */
     WIFI_SVR_CMD_P2P_REMOVE_GROUP_CLIENT = 0x3000,
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+    WIFI_SVR_CMD_P2P_SET_CONNECT_POLICY = 0x3001, /* set p2p group connect policy (auto accept + denied) */
+#endif
     /* 以下CALL BACK类code，不需要进行权限校验 */
     WIFI_CBK_CMD_P2P_STATE_CHANGE = 0x3200,         /* p2p state change event */
     WIFI_CBK_CMD_PERSISTENT_GROUPS_CHANGE = 0x3201, /* Persistent Group Updated */
