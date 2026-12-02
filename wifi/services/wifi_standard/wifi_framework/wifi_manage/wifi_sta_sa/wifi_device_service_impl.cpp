@@ -2127,7 +2127,42 @@ ErrCode WifiDeviceServiceImpl::Get5GHzChannelList(std::vector<int> &result)
     if (channels.find(BandType::BAND_5GHZ) != channels.end()) {
         result = channels[BandType::BAND_5GHZ];
     }
-    
+
+    return WIFI_OPT_SUCCESS;
+}
+
+ErrCode WifiDeviceServiceImpl::GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs)
+{
+    freqs.clear();
+    WIFI_LOGI("Enter get available freqs by scan band, band=%{public}d.", band);
+    if (!WifiAuthCenter::IsSystemAccess()) {
+        WIFI_LOGE("GetAvailableFreqsByScanBand: NOT System APP, PERMISSION_DENIED!");
+        return WIFI_OPT_NON_SYSTEMAPP;
+    }
+
+    if (WifiPermissionUtils::VerifyGetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("GetAvailableFreqsByScanBand:VerifyGetWifiInfoPermission PERMISSION_DENIED!");
+        return WIFI_OPT_PERMISSION_DENIED;
+    }
+
+    if (WifiPermissionUtils::VerifyGetWifiConfigPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("GetAvailableFreqsByScanBand:VerifyGetWifiConfigPermission PERMISSION_DENIED!");
+        return WIFI_OPT_PERMISSION_DENIED;
+    }
+
+    if (band != static_cast<int32_t>(ScanBandType::SCAN_BAND_24_GHZ) &&
+        band != static_cast<int32_t>(ScanBandType::SCAN_BAND_5_GHZ) &&
+        band != static_cast<int32_t>(ScanBandType::SCAN_BAND_BOTH) &&
+        band != static_cast<int32_t>(ScanBandType::SCAN_BAND_5_GHZ_DFS_ONLY) &&
+        band != static_cast<int32_t>(ScanBandType::SCAN_BAND_5_GHZ_WITH_DFS) &&
+        band != static_cast<int32_t>(ScanBandType::SCAN_BAND_BOTH_WITH_DFS)) {
+        WIFI_LOGE("GetAvailableFreqsByScanBand: unsupported band=%{public}d", band);
+        return WIFI_OPT_INVALID_PARAM;
+    }
+    if (!WifiChannelHelper::GetInstance().GetAvailableScanFreqs(static_cast<ScanBandType>(band), freqs)) {
+        WIFI_LOGE("GetAvailableFreqsByScanBand: get available scan freqs failed, band=%{public}d", band);
+        return WIFI_OPT_FAILED;
+    }
     return WIFI_OPT_SUCCESS;
 }
 

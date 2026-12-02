@@ -177,6 +177,8 @@ public:
 
     ErrCode Get5GHzChannelList(std::vector<int> &result) override;
 
+    ErrCode GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs) override;
+
     ErrCode StartPortalCertification() override;
 
     static void SaBasicDump(std::string& result);

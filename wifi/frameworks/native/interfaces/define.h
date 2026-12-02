@@ -139,4 +139,8 @@
 
 #define WIFI_OEMINFO_MAC (1)
 
+/* Max size of available frequency list:
+ * 2.4G(14) + 5G non-DFS(25) + DFS(16) ~= 55, keep 2x margin */
+#define MAX_AVAILABLE_FREQ_SIZE (128)
+
 #endif

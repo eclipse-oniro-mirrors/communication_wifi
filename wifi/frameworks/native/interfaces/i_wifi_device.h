@@ -789,6 +789,22 @@ public:
     {
         return WIFI_OPT_NOT_SUPPORTED;
     }
+    /**
+     * @Description get available frequencies by scan band type
+     *
+     * @param band - scan band type, see ScanBandType:
+     *               SCAN_BAND_24_GHZ(1) / SCAN_BAND_5_GHZ(2) / SCAN_BAND_BOTH(3) /
+     *               SCAN_BAND_5_GHZ_DFS_ONLY(4) / SCAN_BAND_5_GHZ_WITH_DFS(6) /
+     *               SCAN_BAND_BOTH_WITH_DFS(7). Any other value (including
+     *               SCAN_BAND_UNSPECIFIED(0)) returns WIFI_OPT_INVALID_PARAM, and
+     *               WIFI_OPT_FAILED is returned when the channel query fails.
+     * @param freqs - get result vector of frequency in MHz
+     * @return ErrCode - operation result
+     */
+    virtual ErrCode GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs)
+    {
+        return WIFI_OPT_NOT_SUPPORTED;
+    }
 };
 }  // namespace Wifi
 }  // namespace OHOS

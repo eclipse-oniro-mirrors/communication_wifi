@@ -467,6 +467,13 @@ ErrCode WifiDeviceImpl::Get5GHzChannelList(std::vector<int> &result)
     return client_->Get5GHzChannelList(result);
 }
 
+ErrCode WifiDeviceImpl::GetAvailableFreqsByScanBand(int32_t band, std::vector<int32_t> &freqs)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    RETURN_IF_FAIL(GetWifiDeviceProxy());
+    return client_->GetAvailableFreqsByScanBand(band, freqs);
+}
+
 ErrCode WifiDeviceImpl::StartPortalCertification()
 {
     std::lock_guard<std::mutex> lock(mutex_);
