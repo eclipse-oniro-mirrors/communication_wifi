@@ -1867,6 +1867,19 @@ static void WapiConfigToJs(const napi_env& env, const WifiDeviceConfig& wifiDevi
     }
 }
 
+static const char *GetRandomMacAddrForJs(const WifiDeviceConfig &config)
+{
+    const bool isPreparedRandomMac = (config.uid == WIFI_INVALID_UID) &&
+        (config.wifiPrivacySetting == WifiPrivacyConfig::RANDOMMAC);
+    if (!isPreparedRandomMac) {
+        return "";
+    }
+    if (config.macAddress.empty()) {
+        WIFI_LOGD("GetRandomMacAddrForJs: no prepared random mac, netId=%{public}d", config.networkId);
+    }
+    return config.macAddress.c_str();
+}
+
 static napi_value DeviceConfigToJs(const napi_env& env, WifiDeviceConfig& config)
 {
     UpdateSecurityTypeAndPreSharedKey(config);
@@ -1886,8 +1899,7 @@ static napi_value DeviceConfigToJs(const napi_env& env, WifiDeviceConfig& config
         static_cast<int>(config.networkSelectionStatus.networkSelectionDisableReason), result);
     SetValueInt32(env, "netId", config.networkId, result);
     SetValueInt32(env, "randomMacType", static_cast<int>(config.wifiPrivacySetting), result);
-    /* not supported currently */
-    SetValueUtf8String(env, "randomMacAddr", std::string("").c_str(), result);
+    SetValueUtf8String(env, "randomMacAddr", GetRandomMacAddrForJs(config), result);
     if (config.wifiIpConfig.assignMethod == AssignIpMethod::STATIC) {
         SetValueInt32(env, "ipType", static_cast<int>(IpTypeJs::IP_TYPE_STATIC), result);
     } else {

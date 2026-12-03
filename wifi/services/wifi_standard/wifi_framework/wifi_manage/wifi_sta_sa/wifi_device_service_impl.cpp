@@ -22,6 +22,7 @@
 #include "wifi_auth_center.h"
 #include "wifi_channel_helper.h"
 #include "wifi_config_center.h"
+#include "wifi_settings.h"
 #ifdef OHOS_ARCH_LITE
 #include "wifi_internal_event_dispatcher_lite.h"
 #else
@@ -77,9 +78,9 @@ constexpr const int MAX_MDM_RESTRICTED_SIZE = 200;
 #endif
 
 #ifdef WLAN_PLUGGABLE_SUPPORTED
-const char* WLAN_PLUGGABLE_STATE = "persist.wlan.pluggable.state";
-const char* WLAN_PLUGGABLE_STATE_EXTRACT = "0";
-const char* WLAN_PLUGGABLE_STATE_EMPLACE = "1";
+constexpr const char* WLAN_PLUGGABLE_STATE = "persist.wlan.pluggable.state";
+constexpr const char* WLAN_PLUGGABLE_STATE_EXTRACT = "0";
+constexpr const char* WLAN_PLUGGABLE_STATE_EMPLACE = "1";
 #endif
 
 #ifdef OHOS_ARCH_LITE
@@ -579,6 +580,44 @@ ErrCode WifiDeviceServiceImpl::RemoveCandidateConfig(int networkId)
     }
 }
 
+void WifiDeviceServiceImpl::PrepareRandomMac(WifiDeviceConfig &config)
+{
+#ifdef SUPPORT_LOCAL_RANDOM_MAC
+    if (config.wifiPrivacySetting != WifiPrivacyConfig::RANDOMMAC) {
+        WIFI_LOGI("%{public}s: not random mac config, skip", __func__);
+        return;
+    }
+    if (MacAddress::IsValidMac(config.macAddress)) {
+        WIFI_LOGI("%{public}s: mac already exists, skip", __func__);
+        return;
+    }
+#ifdef FEATURE_WIFI_MDM_RESTRICTED_SUPPORT
+    if (WifiSettings::GetInstance().IsRandomMacDisabled()) {
+        WIFI_LOGI("%{public}s: random mac disabled, skip", __func__);
+        return;
+    }
+#endif
+    WifiStoreRandomMac randomMacInfo;
+    randomMacInfo.ssid = config.ssid;
+    randomMacInfo.keyMgmt = config.keyMgmt;
+    randomMacInfo.preSharedKey = config.preSharedKey;
+    std::string deviceConfigKey = config.ssid + config.keyMgmt;
+    std::string macAddress;
+    int ret = WifiRandomMacHelper::CalculateRandomMacForWifiDeviceConfig(deviceConfigKey, macAddress);
+    if (ret != 0) {
+        WIFI_LOGI("%{public}s: huks failed, use local generated mac", __func__);
+        WifiRandomMacHelper::GenerateRandomMacAddress(macAddress);
+    }
+    randomMacInfo.randomMac = macAddress;
+    config.macAddress = macAddress;
+    if (!WifiSettings::GetInstance().AddRandomMac(randomMacInfo)) {
+        WIFI_LOGI("%{public}s: AddRandomMac failed, mac:%{private}s", __func__, config.macAddress.c_str());
+    }
+    WIFI_LOGI("%{public}s: prepare random mac ssid:%{public}s keyMgmt:%{public}s mac:%{private}s",
+        __func__, SsidAnonymize(config.ssid).c_str(), config.keyMgmt.c_str(), MacAnonymize(config.macAddress).c_str());
+#endif
+}
+
 void WifiDeviceServiceImpl::updateStaDeviceMacAddress(WifiDeviceConfig &config)
 {
     WifiMacAddrInfo macAddrInfo;
@@ -637,19 +676,10 @@ ErrCode WifiDeviceServiceImpl::AddDeviceConfig(const WifiDeviceConfig &config, i
     }
 
     if (isCandidate) {
-        int uid = 0;
-        if (CheckCallingUid(uid) != WIFI_OPT_SUCCESS) {
-            if (!IsWifiBrokerProcess(uid)) {
-                WIFI_LOGE("CheckCallingUid IsWifiBrokerProcess failed!");
-                return WIFI_OPT_INVALID_PARAM;
-            }
-        }
-        if (!IsWifiBrokerProcess(uid)) {
-            updateConfig.isEphemeral = true;
-        }
-        return pService->AddCandidateConfig(uid, updateConfig, result);
+        return AddCandidateDeviceConfig(pService, updateConfig, result);
     }
 
+    PrepareRandomMac(updateConfig);
     int retNetworkId = pService->AddDeviceConfig(updateConfig);
     if (retNetworkId < 0) {
         return WIFI_OPT_FAILED;
@@ -657,6 +687,22 @@ ErrCode WifiDeviceServiceImpl::AddDeviceConfig(const WifiDeviceConfig &config, i
     result = retNetworkId;
     ReportWifiConfigStatus(WifiConfigReportType::ADD);
     return WIFI_OPT_SUCCESS;
+}
+
+ErrCode WifiDeviceServiceImpl::AddCandidateDeviceConfig(IStaService *pService, WifiDeviceConfig &updateConfig,
+    int &result)
+{
+    int uid = 0;
+    if (CheckCallingUid(uid) != WIFI_OPT_SUCCESS) {
+        if (!IsWifiBrokerProcess(uid)) {
+            WIFI_LOGE("CheckCallingUid IsWifiBrokerProcess failed!");
+            return WIFI_OPT_INVALID_PARAM;
+        }
+    }
+    if (!IsWifiBrokerProcess(uid)) {
+        updateConfig.isEphemeral = true;
+    }
+    return pService->AddCandidateConfig(uid, updateConfig, result);
 }
 
 ErrCode WifiDeviceServiceImpl::SetWifiRestrictedList(const std::vector<WifiRestrictedInfo> &wifiRestrictedInfoList,
@@ -971,7 +1017,12 @@ ErrCode WifiDeviceServiceImpl::AnonymizeSensitiveFields(WifiDeviceConfig &config
     
     // 对预共享密钥进行脱敏
     config.preSharedKey = "";
-    
+
+    // macAddress may hold the pre-generated random MAC or even the real device MAC
+    // (pinned MAC / random-MAC-disabled cases): scrub it for non-system callers to
+    // keep the GET_WIFI_LOCAL_MAC permission model intact.
+    config.macAddress = "";
+
     return WIFI_OPT_SUCCESS;
 }
 

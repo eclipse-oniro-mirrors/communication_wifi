@@ -35,6 +35,8 @@ namespace Wifi {
 enum ServiceRunningState { STATE_NOT_START, STATE_RUNNING };
 #endif
 
+class IStaService;
+
 class WifiDeviceServiceImpl : public WifiDeviceStub {
 public:
     WifiDeviceServiceImpl();
@@ -243,6 +245,7 @@ private:
     bool Init();
     ErrCode CheckCanEnableWifi(void);
     ErrCode CheckCanAddDeviceConfig(const bool isCandidate);
+    ErrCode AddCandidateDeviceConfig(IStaService *pService, WifiDeviceConfig &updateConfig, int &result);
     bool IsStaServiceRunning();
     bool IsScanServiceRunning();
     bool CheckConfigEap(const WifiDeviceConfig &config);
@@ -259,6 +262,7 @@ private:
 #endif
     void ReplaceConfigWhenCandidateConnected(std::vector<WifiDeviceConfig> &result);
     void updateStaDeviceMacAddress(WifiDeviceConfig &config);
+    void PrepareRandomMac(WifiDeviceConfig &config);
     int ProcessPermissionVerify(const std::string &appId, const std::string &packageName);
     void UpdateWifiLinkInfo(WifiLinkedInfo &info);
 #ifdef DYNAMIC_UNLOAD_SA

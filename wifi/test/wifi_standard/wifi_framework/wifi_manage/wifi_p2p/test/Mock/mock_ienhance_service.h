@@ -79,6 +79,7 @@ public:
     MOCK_METHOD2(GenelinkInterface, int(int, int));
     MOCK_METHOD1(NotifyGenelinkSelectedConfig, ErrCode(WifiDeviceConfig &));
     MOCK_METHOD1(RegisterStaEnhanceCallback, ErrCode(StaEnhanceCallback));
+    MOCK_METHOD1(NotifyPortalNetState, void(PortalNetState));
     MOCK_METHOD2(SetBtCoexistState, ErrCode(CoexistState, CoexistReason));
     MOCK_METHOD1(SetWifiSelfCureState, void(bool));
     MOCK_METHOD2(SetGameLatencyFeatureEnabled, void(bool, const std::string &));

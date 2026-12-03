@@ -205,6 +205,7 @@ void WifiDeviceStub::WriteWifiDeviceConfig(IpcIo *reply, const WifiDeviceConfig 
 #ifdef WIFI_LOCAL_SECURITY_DETECT_ENABLE
     (void)WriteInt32(reply, static_cast<int>(config.riskType));
 #endif
+    (void)WriteString(reply, config.macAddress.c_str());
 }
 
 void WifiDeviceStub::OnEnableWifi(uint32_t code, IpcIo *req, IpcIo *reply)

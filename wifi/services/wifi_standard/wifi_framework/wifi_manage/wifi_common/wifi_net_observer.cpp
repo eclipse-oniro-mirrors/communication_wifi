@@ -17,6 +17,7 @@
 #include <pthread.h>
 #include <thread>
 #include "wifi_net_observer.h"
+#include "cJSON.h"
 #include "net_conn_client.h"
 #include "net_conn_constants.h"
 #include "net_all_capabilities.h"
@@ -28,6 +29,36 @@ namespace OHOS {
 namespace Wifi {
 using namespace NetManagerStandard;
 
+namespace {
+constexpr char PORTAL_CAPABILITY_TAIL[] = "\r\nPortal-Capability: ";
+bool ParsePortalCapabilityTail(const std::string &urlRedirect, std::string &pureUrl,
+    NetManagerStandard::PortalCapability &capability)
+{
+    auto tailPos = urlRedirect.find(PORTAL_CAPABILITY_TAIL);
+    if (tailPos == std::string::npos) {
+        return false;
+    }
+    pureUrl = urlRedirect.substr(0, tailPos);
+    std::string json = urlRedirect.substr(tailPos + sizeof(PORTAL_CAPABILITY_TAIL) - 1);
+    cJSON *root = cJSON_Parse(json.c_str());
+    if (root == nullptr) {
+        return false;
+    }
+    cJSON *multiDevice = cJSON_GetObjectItemCaseSensitive(root, "multiDeviceNoAuth");
+    cJSON *maxDevices = cJSON_GetObjectItemCaseSensitive(root, "maxDevicesPerAccount");
+    cJSON *authByAtomic = cJSON_GetObjectItemCaseSensitive(root, "authByAtomicService");
+    cJSON *atomicUrl = cJSON_GetObjectItemCaseSensitive(root, "atomicServiceUrl");
+    capability.multiDeviceNoAuth = cJSON_IsTrue(multiDevice) != 0;
+    capability.maxDevicesPerAccount = cJSON_IsNumber(maxDevices) ? maxDevices->valueint : 0;
+    capability.authByAtomicService = cJSON_IsTrue(authByAtomic) != 0;
+    if (cJSON_IsString(atomicUrl) && atomicUrl->valuestring != nullptr) {
+        capability.atomicServiceUrl = atomicUrl->valuestring;
+    }
+    cJSON_Delete(root);
+    return true;
+}
+}
+
 NetStateObserver::NetStateObserver(): m_callback(nullptr)
 {
     WIFI_LOGD("construct NetStateObserver");
@@ -38,7 +69,8 @@ NetStateObserver::~NetStateObserver()
     WIFI_LOGD("~NetStateObserver");
 }
 
-void NetStateObserver::SetNetStateCallback(const std::function<void(SystemNetWorkState, std::string)> &callback)
+void NetStateObserver::SetNetStateCallback(const std::function<void(SystemNetWorkState,
+    const NetDetectionResultInfo &)> &callback)
 {
     m_callback = callback;
 }
@@ -67,21 +99,27 @@ void NetStateObserver::StopNetStateObserver(sptr<NetStateObserver> &netStateObse
     WIFI_LOGI("StopNetObserver failed, netId=%{public}d, ret=%{public}d", netId, ret);
 }
 
-int32_t NetStateObserver::OnNetDetectionResultChanged(
-    NetManagerStandard::NetDetectionResultCode detectionResult, const std::string &urlRedirect)
+int32_t NetStateObserver::OnNetDetectionResultChanged(NetManagerStandard::NetDetectionResultCode detectionResult,
+    const std::string &urlRedirect)
 {
-    WIFI_LOGD("OnNetDetectionResultChanged nettype:%{private}d, url:%{private}s", detectionResult, urlRedirect.c_str());
+    std::string url = urlRedirect;
+    NetManagerStandard::PortalCapability capability;
+    if (detectionResult == NetManagerStandard::NET_DETECTION_CAPTIVE_PORTAL) {
+        bool tailParsed = ParsePortalCapabilityTail(urlRedirect, url, capability);
+        WIFI_LOGI("Portal capability tail parsed:%{public}d, support:%{public}d, maxDevices:%{public}d",
+            tailParsed, capability.multiDeviceNoAuth, capability.maxDevicesPerAccount);
+    }
     switch (detectionResult) {
         case NetManagerStandard::NET_DETECTION_CAPTIVE_PORTAL: {
-            m_callback(SystemNetWorkState::NETWORK_IS_PORTAL, urlRedirect);
+            m_callback(SystemNetWorkState::NETWORK_IS_PORTAL, {url, capability});
             break;
         }
         case NetManagerStandard::NET_DETECTION_FAIL: {
-            m_callback(SystemNetWorkState::NETWORK_NOTWORKING, "");
+            m_callback(SystemNetWorkState::NETWORK_NOTWORKING, {"", {}});
             break;
         }
         case NetManagerStandard::NET_DETECTION_SUCCESS: {
-            m_callback(SystemNetWorkState::NETWORK_IS_WORKING, "");
+            m_callback(SystemNetWorkState::NETWORK_IS_WORKING, {"", {}});
             break;
         }
         default:

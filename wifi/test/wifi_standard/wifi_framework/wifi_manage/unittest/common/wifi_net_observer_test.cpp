@@ -54,8 +54,8 @@ HWTEST_F(WifiNetObserverTest, SetNetStateCallbackTest, TestSize.Level1)
     WIFI_LOGI("SetNetStateCallbackTest enter!");
 
     // Create a mock callback function
-    std::function<void(SystemNetWorkState, std::string)> mockCallback =
-        [](SystemNetWorkState netState, std::string urlRedirect) {
+    std::function<void(SystemNetWorkState, const NetDetectionResultInfo &)> mockCallback =
+        [](SystemNetWorkState netState, const NetDetectionResultInfo &info) {
             // Mock implementation
         };
 
@@ -84,8 +84,8 @@ HWTEST_F(WifiNetObserverTest, OnNetDetectionResultChangedTest, TestSize.Level1)
     WIFI_LOGI("OnNetDetectionResultChangedTest enter!");
     int result = -1;
     // Create a mock callback function
-    std::function<void(SystemNetWorkState, std::string)> mockCallback =
-        [this, &result](SystemNetWorkState netState, std::string urlRedirect) {
+    std::function<void(SystemNetWorkState, const NetDetectionResultInfo &)> mockCallback =
+        [this, &result](SystemNetWorkState netState, const NetDetectionResultInfo &info) {
             switch (netState) {
                 case NETWORK_NOTWORKING:
                     result = 0;
@@ -109,12 +109,94 @@ HWTEST_F(WifiNetObserverTest, OnNetDetectionResultChangedTest, TestSize.Level1)
     netStateObserver->OnNetDetectionResultChanged(
         NetManagerStandard::NET_DETECTION_CAPTIVE_PORTAL, "http://example.com");
     EXPECT_EQ(result, 2);
-    netStateObserver->OnNetDetectionResultChanged(
-        NetManagerStandard::NET_DETECTION_FAIL, "");
+    netStateObserver->OnNetDetectionResultChanged(NetManagerStandard::NET_DETECTION_FAIL, "");
     EXPECT_EQ(result, 0);
-    netStateObserver->OnNetDetectionResultChanged(
-        NetManagerStandard::NET_DETECTION_SUCCESS, "");
+    netStateObserver->OnNetDetectionResultChanged(NetManagerStandard::NET_DETECTION_SUCCESS, "");
     EXPECT_EQ(result, 1);
+}
+
+HWTEST_F(WifiNetObserverTest, OnNetDetectionResultChangedPortalCapabilityTest, TestSize.Level1)
+{
+    std::string callbackUrl;
+    NetManagerStandard::PortalCapability callbackCapability;
+    std::function<void(SystemNetWorkState, const NetDetectionResultInfo &)> mockCallback =
+        [&callbackUrl, &callbackCapability](SystemNetWorkState netState, const NetDetectionResultInfo &info) {
+            callbackUrl = info.urlRedirect;
+            callbackCapability = info.capability;
+        };
+    netStateObserver->SetNetStateCallback(mockCallback);
+
+    // url with a valid capability tail: pure url is stripped and capability fields are parsed
+    std::string url = "http://example.com/redirect\r\nPortal-Capability: "
+        "{\"multiDeviceNoAuth\":true,\"maxDevicesPerAccount\":3,"
+        "\"authByAtomicService\":true,\"atomicServiceUrl\":\"http://atomic.example\"}";
+    netStateObserver->OnNetDetectionResultChanged(NetManagerStandard::NET_DETECTION_CAPTIVE_PORTAL, url);
+    EXPECT_EQ(callbackUrl, "http://example.com/redirect");
+    EXPECT_EQ(callbackCapability.multiDeviceNoAuth, true);
+    EXPECT_EQ(callbackCapability.maxDevicesPerAccount, 3);
+    EXPECT_EQ(callbackCapability.authByAtomicService, true);
+    EXPECT_EQ(callbackCapability.atomicServiceUrl, "http://atomic.example");
+}
+
+HWTEST_F(WifiNetObserverTest, OnNetDetectionResultChangedPortalCapabilityInvalidJsonTest, TestSize.Level1)
+{
+    std::string callbackUrl;
+    NetManagerStandard::PortalCapability callbackCapability;
+    std::function<void(SystemNetWorkState, const NetDetectionResultInfo &)> mockCallback =
+        [&callbackUrl, &callbackCapability](SystemNetWorkState netState, const NetDetectionResultInfo &info) {
+            callbackUrl = info.urlRedirect;
+            callbackCapability = info.capability;
+        };
+    netStateObserver->SetNetStateCallback(mockCallback);
+
+    // tail found but json body is invalid: pure url is still stripped, capability keeps default
+    std::string url = "http://example.com/redirect\r\nPortal-Capability: {invalid-json";
+    netStateObserver->OnNetDetectionResultChanged(NetManagerStandard::NET_DETECTION_CAPTIVE_PORTAL, url);
+    EXPECT_EQ(callbackUrl, "http://example.com/redirect");
+    EXPECT_EQ(callbackCapability.multiDeviceNoAuth, false);
+    EXPECT_EQ(callbackCapability.maxDevicesPerAccount, 0);
+}
+
+HWTEST_F(WifiNetObserverTest, OnNetDetectionResultChangedPortalCapabilityNoTailTest, TestSize.Level1)
+{
+    std::string callbackUrl;
+    NetManagerStandard::PortalCapability callbackCapability;
+    std::function<void(SystemNetWorkState, const NetDetectionResultInfo &)> mockCallback =
+        [&callbackUrl, &callbackCapability](SystemNetWorkState netState, const NetDetectionResultInfo &info) {
+            callbackUrl = info.urlRedirect;
+            callbackCapability = info.capability;
+        };
+    netStateObserver->SetNetStateCallback(mockCallback);
+
+    // url without capability tail: full url is passed through with default capability
+    std::string url = "http://example.com/redirect";
+    netStateObserver->OnNetDetectionResultChanged(NetManagerStandard::NET_DETECTION_CAPTIVE_PORTAL, url);
+    EXPECT_EQ(callbackUrl, url);
+    EXPECT_EQ(callbackCapability.multiDeviceNoAuth, false);
+    EXPECT_EQ(callbackCapability.maxDevicesPerAccount, 0);
+}
+
+HWTEST_F(WifiNetObserverTest, OnNetDetectionResultChangedPortalCapabilityWrongTypeTest, TestSize.Level1)
+{
+    std::string callbackUrl;
+    NetManagerStandard::PortalCapability callbackCapability;
+    std::function<void(SystemNetWorkState, const NetDetectionResultInfo &)> mockCallback =
+        [&callbackUrl, &callbackCapability](SystemNetWorkState netState, const NetDetectionResultInfo &info) {
+            callbackUrl = info.urlRedirect;
+            callbackCapability = info.capability;
+        };
+    netStateObserver->SetNetStateCallback(mockCallback);
+
+    // json fields present but with wrong types: defaults are applied instead
+    std::string url = "http://example.com/redirect\r\nPortal-Capability: "
+        "{\"multiDeviceNoAuth\":\"yes\",\"maxDevicesPerAccount\":\"three\","
+        "\"authByAtomicService\":false,\"atomicServiceUrl\":123}";
+    netStateObserver->OnNetDetectionResultChanged(NetManagerStandard::NET_DETECTION_CAPTIVE_PORTAL, url);
+    EXPECT_EQ(callbackUrl, "http://example.com/redirect");
+    EXPECT_EQ(callbackCapability.multiDeviceNoAuth, false);
+    EXPECT_EQ(callbackCapability.maxDevicesPerAccount, 0);
+    EXPECT_EQ(callbackCapability.authByAtomicService, false);
+    EXPECT_EQ(callbackCapability.atomicServiceUrl, "");
 }
 
 // Test case for getting the Wi-Fi network handle

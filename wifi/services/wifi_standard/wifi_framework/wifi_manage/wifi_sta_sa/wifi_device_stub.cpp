@@ -595,6 +595,19 @@ void WifiDeviceStub::BigDataWriteEapConfig(const WifiEapConfig &wifiEapConfig, s
     bigDataStream << wifiEapConfig.eapSubId << ";";
 }
 
+void WifiDeviceStub::WriteWifiIpConfig(MessageParcel &reply, const WifiIpConfig &wifiIpConfig)
+{
+    reply.WriteInt32(static_cast<int32_t>(wifiIpConfig.assignMethod));
+    WriteIpAddress(reply, wifiIpConfig.staticIpAddress.ipAddress.address);
+    reply.WriteInt32(wifiIpConfig.staticIpAddress.ipAddress.prefixLength);
+    reply.WriteInt32(wifiIpConfig.staticIpAddress.ipAddress.flags);
+    reply.WriteInt32(wifiIpConfig.staticIpAddress.ipAddress.scope);
+    WriteIpAddress(reply, wifiIpConfig.staticIpAddress.gateway);
+    WriteIpAddress(reply, wifiIpConfig.staticIpAddress.dnsServer1);
+    WriteIpAddress(reply, wifiIpConfig.staticIpAddress.dnsServer2);
+    reply.WriteString(wifiIpConfig.staticIpAddress.domains);
+}
+
 void WifiDeviceStub::WriteWifiDeviceConfig(MessageParcel &reply, const WifiDeviceConfig &config)
 {
     reply.WriteInt32(config.networkId);
@@ -614,15 +627,7 @@ void WifiDeviceStub::WriteWifiDeviceConfig(MessageParcel &reply, const WifiDevic
     reply.WriteInt32(config.wepTxKeyIndex);
     reply.WriteInt32(config.priority);
     reply.WriteBool(config.hiddenSSID);
-    reply.WriteInt32(static_cast<int32_t>(config.wifiIpConfig.assignMethod));
-    WriteIpAddress(reply, config.wifiIpConfig.staticIpAddress.ipAddress.address);
-    reply.WriteInt32(config.wifiIpConfig.staticIpAddress.ipAddress.prefixLength);
-    reply.WriteInt32(config.wifiIpConfig.staticIpAddress.ipAddress.flags);
-    reply.WriteInt32(config.wifiIpConfig.staticIpAddress.ipAddress.scope);
-    WriteIpAddress(reply, config.wifiIpConfig.staticIpAddress.gateway);
-    WriteIpAddress(reply, config.wifiIpConfig.staticIpAddress.dnsServer1);
-    WriteIpAddress(reply, config.wifiIpConfig.staticIpAddress.dnsServer2);
-    reply.WriteString(config.wifiIpConfig.staticIpAddress.domains);
+    WriteWifiIpConfig(reply, config.wifiIpConfig);
     WriteEapConfig(reply, config.wifiEapConfig);
     WriteWifiDeviceConfigProxyExtral(reply, config);
     reply.WriteInt32(static_cast<int>(config.wifiPrivacySetting));
@@ -644,6 +649,7 @@ void WifiDeviceStub::WriteWifiDeviceConfig(MessageParcel &reply, const WifiDevic
     reply.WriteInt32((int)config.riskType);
 #endif
     reply.WriteInt32(config.meteredOverride);
+    reply.WriteString(config.macAddress);
     return;
 }
 

@@ -25,6 +25,9 @@
 #endif
 
 namespace OHOS {
+namespace NetManagerStandard {
+struct PortalCapability;
+} // namespace NetManagerStandard
 namespace Wifi {
 enum SettingsDialogClickType {
     SETTINGS_5G_AUTO_IDENTIFY_CONN = 0,
@@ -57,6 +60,11 @@ typedef enum {
     TYPE_ROAMING_ASSOC_REJECT,
     TYPE_ROAMING_AUTH_TIMEOUT
 } RoamingResultType;
+
+typedef enum {
+    PORTAL_NET_WORKING = 0,
+    PORTAL_NET_DISCONNECTED = 1
+} PortalNetState;
 
 using P2pEnhanceCallback = std::function<void(const std::string &, int32_t, int32_t)>;
 using SensorEnhanceCallback = std::function<void(int)>;
@@ -647,6 +655,24 @@ public:
      */
      virtual bool StaWaitForVapSwitch(int targetStaFreq) = 0;
 #endif
+
+    /**
+     * @Description Notify portal network state change (multi-device share engine trigger)
+     *
+     * @param state - current portal network state
+     * @return void
+     */
+    virtual void NotifyPortalNetState(PortalNetState state) {}
+
+    /**
+     * @Description Notify portal capability got from network detection
+     *
+     * @param ssid - connected ssid
+     * @param capability - portal capability
+     * @return void
+     */
+    virtual void NotifyPortalCapability(const std::string &ssid,
+        const NetManagerStandard::PortalCapability &capability) {}
 };
 }  // namespace Wifi
 }  // namespace OHOS
