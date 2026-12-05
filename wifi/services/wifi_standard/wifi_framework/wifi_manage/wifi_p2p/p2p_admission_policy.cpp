@@ -63,14 +63,14 @@ void P2pAdmissionPolicy::SetPolicy(const std::vector<std::string> &autoAcceptAdd
     const std::vector<std::string> &denieAddrs)
 {
     std::vector<std::string> whitelist;
-    std::vector<std::string> blacklist;
+    std::vector<std::string> blocklist;
     NormalizeList(autoAcceptAddrs, whitelist);
-    NormalizeList(denieAddrs, blacklist);
+    NormalizeList(denieAddrs, blocklist);
     std::lock_guard<std::mutex> lock(mutex_);
     whitelist_ = whitelist;
-    blacklist_ = blacklist;
-    WIFI_LOGI("set p2p admission policy, whitelist %{public}zu, blacklist %{public}zu",
-        whitelist_.size(), blacklist_.size());
+    blocklist_ = blocklist;
+    WIFI_LOGI("set p2p admission policy, whitelist %{public}zu, blocklist %{public}zu",
+        whitelist_.size(), blocklist_.size());
 }
 
 bool P2pAdmissionPolicy::IsInWhitelist(const std::string &devAddr)
@@ -84,7 +84,7 @@ bool P2pAdmissionPolicy::IsInWhitelist(const std::string &devAddr)
     return std::find(whitelist_.begin(), whitelist_.end(), normalized) != whitelist_.end();
 }
 
-bool P2pAdmissionPolicy::IsInBlacklist(const std::string &devAddr)
+bool P2pAdmissionPolicy::IsInBlocklist(const std::string &devAddr)
 {
     std::string normalized = NormalizeDevAddr(devAddr);
     if (normalized.empty()) {
@@ -92,7 +92,7 @@ bool P2pAdmissionPolicy::IsInBlacklist(const std::string &devAddr)
         return false;
     }
     std::lock_guard<std::mutex> lock(mutex_);
-    return std::find(blacklist_.begin(), blacklist_.end(), normalized) != blacklist_.end();
+    return std::find(blocklist_.begin(), blocklist_.end(), normalized) != blocklist_.end();
 }
 } // namespace Wifi
 } // namespace OHOS

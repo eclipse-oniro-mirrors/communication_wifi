@@ -507,7 +507,7 @@
         "OHOS::Wifi::P2pAdmissionPolicy::GetInstance()";
         "OHOS::Wifi::P2pAdmissionPolicy::SetPolicy(std::__h::vector<std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>>, std::__h::allocator<std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>>>> const&, std::__h::vector<std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>>, std::__h::allocator<std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>>>> const&)";
         "OHOS::Wifi::P2pAdmissionPolicy::IsInWhitelist(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
-        "OHOS::Wifi::P2pAdmissionPolicy::IsInBlacklist(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
+        "OHOS::Wifi::P2pAdmissionPolicy::IsInBlocklist(std::__h::basic_string<char, std::__h::char_traits<char>, std::__h::allocator<char>> const&)";
     };
     local:
         *;

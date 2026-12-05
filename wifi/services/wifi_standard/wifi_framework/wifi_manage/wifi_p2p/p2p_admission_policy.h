@@ -27,7 +27,7 @@ const int MAX_P2P_ADMISSION_LIST_SIZE = 100;
 
 /**
  * @Description Admission policy of the p2p group. The devices in the whitelist join the group
- * without user confirmation, the devices in the blacklist are removed from the group.
+ * without user confirmation, the devices in the blocklist are removed from the group.
  *
  * @note The policy is kept in memory only. It becomes empty once the wifi service restarts, so the
  * caller has to set it again after a restart.
@@ -57,9 +57,9 @@ public:
      * @Description Check whether the device is denied from connecting to the group.
      *
      * @param devAddr - device address
-     * @return true - in the blacklist; false - not in the blacklist or invalid address
+     * @return true - in the blocklist; false - not in the blocklist or invalid address
      */
-    bool IsInBlacklist(const std::string &devAddr);
+    bool IsInBlocklist(const std::string &devAddr);
 
 private:
     P2pAdmissionPolicy() = default;
@@ -69,7 +69,7 @@ private:
 
     std::mutex mutex_;
     std::vector<std::string> whitelist_;
-    std::vector<std::string> blacklist_;
+    std::vector<std::string> blocklist_;
 };
 } //namespace Wifi
 } //namespace OHOS

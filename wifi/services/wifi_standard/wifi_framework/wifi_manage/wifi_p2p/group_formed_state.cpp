@@ -297,10 +297,10 @@ bool GroupFormedState::ProcessConnectEvt(const InternalMessagePtr msg) const
         WIFI_LOGE("fail to set GO Idle time.");
     }
 #ifdef FEATURE_P2P_ADMISSION_SUPPORT
-    if (P2pAdmissionPolicy::GetInstance().IsInBlacklist(device.GetDeviceAddress())) {
-        WIFI_LOGW("blacklist hit, remove group client: %{private}s", device.GetDeviceAddress().c_str());
+    if (P2pAdmissionPolicy::GetInstance().IsInBlocklist(device.GetDeviceAddress())) {
+        WIFI_LOGW("blocklist hit, remove group client: %{private}s", device.GetDeviceAddress().c_str());
         if (WifiP2PHalInterface::GetInstance().GroupClientRemove(device.GetDeviceAddress())) {
-            WIFI_LOGW("blacklist kick failed: %{private}s", device.GetDeviceAddress().c_str());
+            WIFI_LOGW("blocklist kick failed: %{private}s", device.GetDeviceAddress().c_str());
         }
         return EXECUTED;
     }

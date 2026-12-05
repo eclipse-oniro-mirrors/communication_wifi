@@ -414,7 +414,6 @@ public:
     virtual ErrCode SetP2pGroupConnectPolicy(const std::vector<std::string> &autoAcceptAddrs,
         const std::vector<std::string> &denieAddrs) = 0;
 #endif
-
 };
 }  // namespace Wifi
 }  // namespace OHOS

@@ -131,6 +131,5 @@ bool P2pGroupJoinState::IsWhitelistedPbcInvitation(const WpsInfo &wps, const std
     return P2pAdmissionPolicy::GetInstance().IsInWhitelist(devAddr);
 }
 #endif
-
 } // namespace Wifi
 } // namespace OHOS

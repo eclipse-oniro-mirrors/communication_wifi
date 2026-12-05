@@ -46,7 +46,7 @@ HWTEST_F(P2pAdmissionPolicyTest, GetInstanceReturnsSameObject, TestSize.Level1)
 HWTEST_F(P2pAdmissionPolicyTest, EmptyPolicyMatchesNothing, TestSize.Level1)
 {
     EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("aa:bb:cc:dd:ee:ff"));
-    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlacklist("aa:bb:cc:dd:ee:ff"));
+    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlocklist("aa:bb:cc:dd:ee:ff"));
 }
 
 HWTEST_F(P2pAdmissionPolicyTest, WhitelistHit, TestSize.Level1)
@@ -54,14 +54,14 @@ HWTEST_F(P2pAdmissionPolicyTest, WhitelistHit, TestSize.Level1)
     P2pAdmissionPolicy::GetInstance().SetPolicy({"aa:bb:cc:dd:ee:ff"}, {});
     EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("aa:bb:cc:dd:ee:ff"));
     EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("11:22:33:44:55:66"));
-    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlacklist("aa:bb:cc:dd:ee:ff"));
+    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlocklist("aa:bb:cc:dd:ee:ff"));
 }
 
-HWTEST_F(P2pAdmissionPolicyTest, BlacklistHit, TestSize.Level1)
+HWTEST_F(P2pAdmissionPolicyTest, BlocklistHit, TestSize.Level1)
 {
     P2pAdmissionPolicy::GetInstance().SetPolicy({}, {"11:22:33:44:55:66"});
-    EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInBlacklist("11:22:33:44:55:66"));
-    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlacklist("aa:bb:cc:dd:ee:ff"));
+    EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInBlocklist("11:22:33:44:55:66"));
+    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlocklist("aa:bb:cc:dd:ee:ff"));
     EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("11:22:33:44:55:66"));
 }
 
@@ -70,7 +70,7 @@ HWTEST_F(P2pAdmissionPolicyTest, AddressIsCaseInsensitive, TestSize.Level1)
     P2pAdmissionPolicy::GetInstance().SetPolicy({"AA:BB:CC:DD:EE:FF"}, {"11:22:33:44:55:66"});
     EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("aa:bb:cc:dd:ee:ff"));
     EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("AA:BB:CC:DD:EE:FF"));
-    EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInBlacklist("11:22:33:44:55:66"));
+    EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInBlocklist("11:22:33:44:55:66"));
 }
 
 HWTEST_F(P2pAdmissionPolicyTest, AddressSeparatorIsNormalized, TestSize.Level1)
@@ -85,13 +85,13 @@ HWTEST_F(P2pAdmissionPolicyTest, InvalidAddressIsDropped, TestSize.Level1)
     P2pAdmissionPolicy::GetInstance().SetPolicy({"invalid-address", "aa:bb:cc:dd:ee:ff"}, {"zz:zz:zz:zz:zz:zz"});
     EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("invalid-address"));
     EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("aa:bb:cc:dd:ee:ff"));
-    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlacklist("zz:zz:zz:zz:zz:zz"));
+    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlocklist("zz:zz:zz:zz:zz:zz"));
 }
 
 HWTEST_F(P2pAdmissionPolicyTest, InvalidDevAddrNeverHits, TestSize.Level1)
 {
     EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInWhitelist(""));
-    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlacklist("not-a-mac"));
+    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlocklist("not-a-mac"));
 }
 
 HWTEST_F(P2pAdmissionPolicyTest, SetPolicyIsFullReplacement, TestSize.Level1)
@@ -108,14 +108,14 @@ HWTEST_F(P2pAdmissionPolicyTest, SetPolicyWithEmptyListRemovesPolicy, TestSize.L
     P2pAdmissionPolicy::GetInstance().SetPolicy({"aa:bb:cc:dd:ee:ff"}, {"11:22:33:44:55:66"});
     P2pAdmissionPolicy::GetInstance().SetPolicy({}, {});
     EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("aa:bb:cc:dd:ee:ff"));
-    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlacklist("11:22:33:44:55:66"));
+    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlocklist("11:22:33:44:55:66"));
 }
 
 HWTEST_F(P2pAdmissionPolicyTest, AddressInBothListsIsKeptInBoth, TestSize.Level1)
 {
     P2pAdmissionPolicy::GetInstance().SetPolicy({"aa:bb:cc:dd:ee:ff"}, {"aa:bb:cc:dd:ee:ff"});
     EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("aa:bb:cc:dd:ee:ff"));
-    EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInBlacklist("aa:bb:cc:dd:ee:ff"));
+    EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInBlocklist("aa:bb:cc:dd:ee:ff"));
 }
 }  // namespace Wifi
 }  // namespace OHOS

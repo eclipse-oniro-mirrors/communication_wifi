@@ -369,7 +369,7 @@ HWTEST_F(GroupFormedStateTest, ProcessCmdStartListen, TestSize.Level1)
     EXPECT_TRUE(pGroupFormedState->ExecuteStateMsg(msg));
 }
 #ifdef FEATURE_P2P_ADMISSION_SUPPORT
-HWTEST_F(GroupFormedStateTest, ProcessConnectEvtBlacklistedClientIsKicked, TestSize.Level1)
+HWTEST_F(GroupFormedStateTest, ProcessConnectEvtBlocklistedClientIsKicked, TestSize.Level1)
 {
     const std::string devAddr = "AA:BB:CC:DD:EE:FF";
     AddGroupManager();
@@ -388,11 +388,11 @@ HWTEST_F(GroupFormedStateTest, ProcessConnectEvtBlacklistedClientIsKicked, TestS
     EXPECT_CALL(WifiP2PHalInterface::GetInstance(), GroupClientRemove(devAddr))
         .WillOnce(Return(WifiErrorNo::WIFI_HAL_OPT_OK));
     EXPECT_TRUE(pGroupFormedState->ExecuteStateMsg(msg));
-    /* returns early on blacklist hit, so the client is not added to the GO client list */
+    /* returns early on blocklist hit, so the client is not added to the GO client list */
     EXPECT_TRUE(pMockP2pPendant->GetP2pStateMachine().curClientList.empty());
 }
 
-HWTEST_F(GroupFormedStateTest, ProcessConnectEvtClientNotBlacklistedIsAccepted, TestSize.Level1)
+HWTEST_F(GroupFormedStateTest, ProcessConnectEvtClientNotBlocklistedIsAccepted, TestSize.Level1)
 {
     const std::string devAddr = "AA:BB:CC:DD:EE:FF";
     AddGroupManager();
@@ -413,6 +413,5 @@ HWTEST_F(GroupFormedStateTest, ProcessConnectEvtClientNotBlacklistedIsAccepted, 
     EXPECT_EQ(pMockP2pPendant->GetP2pStateMachine().curClientList.size(), static_cast<size_t>(1));
 }
 #endif
-
 }  // namespace Wifi
 }  // namespace OHOS

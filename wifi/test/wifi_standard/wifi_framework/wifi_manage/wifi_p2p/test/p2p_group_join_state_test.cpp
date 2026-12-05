@@ -179,6 +179,5 @@ HWTEST_F(P2pGroupJoinStateTest, GoInStateWithWhitelistedPbcInvitation, TestSize.
     EXPECT_NO_THROW(pP2pGroupJoinState->GoInState());
 }
 #endif
-
 }  // namespace Wifi
 }  // namespace OHOS
