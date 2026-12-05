@@ -88,10 +88,12 @@ public:
         device.SetPrimaryDeviceType("10-0050F204-5");
         pGroupFormedState->deviceManager.AddDevice(device);
     }
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
     P2pDeviceStatus GetClientStatus(const std::string &devAddr)
     {
         return pGroupFormedState->deviceManager.GetDevices(devAddr).GetP2pDeviceStatus();
     }
+#endif
     std::unique_ptr<GroupFormedState> pGroupFormedState;
     std::unique_ptr<MockP2pPendant> pMockP2pPendant;
     WifiP2pGroupManager groupManager;
