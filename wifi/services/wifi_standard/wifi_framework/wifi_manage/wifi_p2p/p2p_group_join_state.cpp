@@ -33,8 +33,7 @@ void P2pGroupJoinState::GoInState()
     WIFI_LOGI("GoInState");
 #ifdef FEATURE_P2P_ADMISSION_SUPPORT
     const WpsInfo &wps = p2pStateMachine.savedP2pConfig.GetWpsInfo();
-    if (wps.GetWpsMethod() == WpsMethod::WPS_METHOD_PBC &&
-        P2pAdmissionPolicy::GetInstance().IsInWhitelist(p2pStateMachine.savedP2pConfig.GetDeviceAddress())) {
+    if (IsWhitelistedPbcInvitation(wps, p2pStateMachine.savedP2pConfig.GetDeviceAddress())) {
         WIFI_LOGI("pbc whitelist hit, auto accept without dialog");
         p2pStateMachine.SendMessage(static_cast<int>(P2P_STATE_MACHINE_CMD::INTERNAL_CONN_USER_ACCEPT),
             std::string(""));
@@ -123,5 +122,15 @@ void P2pGroupJoinState::StartPbc(const WpsInfo &wps)
         }
     }
 }
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+bool P2pGroupJoinState::IsWhitelistedPbcInvitation(const WpsInfo &wps, const std::string &devAddr)
+{
+    if (wps.GetWpsMethod() != WpsMethod::WPS_METHOD_PBC) {
+        return false;
+    }
+    return P2pAdmissionPolicy::GetInstance().IsInWhitelist(devAddr);
+}
+#endif
+
 } // namespace Wifi
 } // namespace OHOS

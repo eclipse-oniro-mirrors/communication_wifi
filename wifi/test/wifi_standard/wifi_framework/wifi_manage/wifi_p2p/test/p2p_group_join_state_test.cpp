@@ -20,6 +20,9 @@
 #include "p2p_group_join_state.h"
 #include "mock_p2p_monitor.h"
 #include "mock_wifi_settings.h"
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+#include "p2p_admission_policy.h"
+#endif
 
 using ::testing::_;
 using ::testing::Return;
@@ -41,9 +44,15 @@ public:
             new P2pGroupJoinState(pMockP2pPendant->GetP2pStateMachine(), groupManager, deviceManager));
         pGroupFormedState.reset(
             new GroupFormedState(pMockP2pPendant->GetP2pStateMachine(), groupManager, deviceManager));
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+        P2pAdmissionPolicy::GetInstance().SetPolicy({}, {});
+#endif
     }
     virtual void TearDown()
     {
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+        P2pAdmissionPolicy::GetInstance().SetPolicy({}, {});
+#endif
         pP2pGroupJoinState.reset();
         EXPECT_CALL(WifiP2PHalInterface::GetInstance(), RegisterP2pCallback(_));
         pGroupFormedState.reset();
@@ -77,6 +86,12 @@ public:
         msg->SetMessageObj(procDisc);
         pGroupFormedState->ExecuteStateMsg(msg);
     }
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+    bool IsWhitelistedPbcInvitation(const WpsInfo &wps, const std::string &devAddr)
+    {
+        return P2pGroupJoinState::IsWhitelistedPbcInvitation(wps, devAddr);
+    }
+#endif
     std::unique_ptr<P2pGroupJoinState> pP2pGroupJoinState;
     std::unique_ptr<MockP2pPendant> pMockP2pPendant;
     std::unique_ptr<GroupFormedState> pGroupFormedState;
@@ -126,5 +141,44 @@ HWTEST_F(P2pGroupJoinStateTest, ProcessCmdP2pDisable, TestSize.Level1)
     msg->SetMessageName(static_cast<int>(P2P_STATE_MACHINE_CMD::CMD_P2P_DISABLE));
     EXPECT_TRUE(pP2pGroupJoinState->ExecuteStateMsg(msg));
 }
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+HWTEST_F(P2pGroupJoinStateTest, WhitelistedPbcInvitationIsAutoAccepted, TestSize.Level1)
+{
+    WpsInfo wps;
+    wps.SetWpsMethod(WpsMethod::WPS_METHOD_PBC);
+    /* the policy uses the lower case address, it must match the upper case device address */
+    P2pAdmissionPolicy::GetInstance().SetPolicy({"aa:bb:cc:dd:ee:ff"}, {});
+    EXPECT_TRUE(IsWhitelistedPbcInvitation(wps, "AA:BB:CC:DD:EE:FF"));
+}
+
+HWTEST_F(P2pGroupJoinStateTest, PbcInvitationFromUnknownDeviceNeedsConfirm, TestSize.Level1)
+{
+    WpsInfo wps;
+    wps.SetWpsMethod(WpsMethod::WPS_METHOD_PBC);
+    P2pAdmissionPolicy::GetInstance().SetPolicy({"aa:bb:cc:dd:ee:ff"}, {});
+    EXPECT_FALSE(IsWhitelistedPbcInvitation(wps, "11:22:33:44:55:66"));
+}
+
+HWTEST_F(P2pGroupJoinStateTest, WhitelistedNonPbcInvitationNeedsConfirm, TestSize.Level1)
+{
+    WpsInfo wps;
+    wps.SetWpsMethod(WpsMethod::WPS_METHOD_DISPLAY);
+    P2pAdmissionPolicy::GetInstance().SetPolicy({"aa:bb:cc:dd:ee:ff"}, {});
+    EXPECT_FALSE(IsWhitelistedPbcInvitation(wps, "aa:bb:cc:dd:ee:ff"));
+}
+
+HWTEST_F(P2pGroupJoinStateTest, GoInStateWithWhitelistedPbcInvitation, TestSize.Level1)
+{
+    /* on a whitelist hit GoInState sends the automatic accept message and returns without a dialog */
+    auto &savedConfig = pMockP2pPendant->GetP2pStateMachine().savedP2pConfig;
+    WpsInfo wps;
+    wps.SetWpsMethod(WpsMethod::WPS_METHOD_PBC);
+    savedConfig.SetDeviceAddress("AA:BB:CC:DD:EE:FF");
+    savedConfig.SetWpsInfo(wps);
+    P2pAdmissionPolicy::GetInstance().SetPolicy({"aa:bb:cc:dd:ee:ff"}, {});
+    EXPECT_NO_THROW(pP2pGroupJoinState->GoInState());
+}
+#endif
+
 }  // namespace Wifi
 }  // namespace OHOS

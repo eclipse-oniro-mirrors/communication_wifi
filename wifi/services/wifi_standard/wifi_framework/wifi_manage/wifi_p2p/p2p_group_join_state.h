@@ -64,6 +64,17 @@ public:
     void StartPbc(const WpsInfo &wps);
 
 private:
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+    /**
+     * @Description Check whether the invitation can be accepted without user confirmation.
+     *
+     * @param wps - wps information of the saved p2p config
+     * @param devAddr - device address of the group owner
+     * @return true - pbc invitation from a device in the whitelist
+     */
+    static bool IsWhitelistedPbcInvitation(const WpsInfo &wps, const std::string &devAddr);
+#endif
+
     P2pStateMachine &p2pStateMachine;
     WifiP2pGroupManager &groupManager;
     WifiP2pDeviceManager &deviceManager;
