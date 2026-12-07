@@ -89,6 +89,10 @@ public:
     MOCK_METHOD3(SetEnhanceP2pSignalPollInfo, void(bool, const WifiSignalPollInfo &, const std::string));
     MOCK_METHOD1(RegisterMovementEnhanceCallback, ErrCode(MovementEnhanceCallback));
     MOCK_METHOD0(UnRegisterMovementEnhanceCallback, ErrCode());
+    MOCK_METHOD0(IsDpaSwitchAllowed, bool());
+    MOCK_METHOD0(IsDpaSwitchingInClone, bool());
+    MOCK_METHOD2(NotifyDpaSwitch, void(DpaSwitchDir, bool));
+    MOCK_METHOD1(OnAppDied, void(const std::string &));
 #ifndef OHOS_ARCH_LITE
     MOCK_METHOD1(GetWifiEnhanceConfig, EnhanceConfigVariant(WifiEnhanceConfigType));
 #endif

@@ -69,6 +69,21 @@ using NetStats = std::vector<NetManagerStandard::NetStatsInfo>;
 struct StaEnhanceCallback {
     GenelinkEnhanceCallback OnGenelinkEvent { nullptr };
 };
+
+enum class DpaSwitchDir : uint32_t {
+    A_TO_D = 0,
+    D_TO_A = 1
+};
+ 
+enum class DpaSwitchState : uint32_t {
+    IDLE = 0,
+    A_TO_D_DOING = 1,
+    A_TO_D_DONE = 2,
+    D_TO_A_DOING = 3,
+    D_TO_A_DONE = 4,
+    SWITCH_TIMEOUT = 5
+};
+
 class IEnhanceService {
 public:
     virtual ~IEnhanceService() = default;
@@ -629,6 +644,31 @@ public:
      */
     virtual void SetEnhanceP2pSignalPollInfo(bool needKeepAlgo, const WifiSignalPollInfo &info,
         const std::string p2pInterfaceName) = 0;
+
+    /**
+     * @Description Check whether DPA switch is allowed.
+     * @return true - switch allowed; false - switch not allowed
+     */
+    virtual bool IsDpaSwitchAllowed() = 0;
+ 
+    /**
+     * @Description Check if DPA is switching.
+     * @return true - in switching state; false - not in switching state
+     */
+    virtual bool IsDpaSwitchingInClone() = 0;
+ 
+    /**
+     * @Description Notify Dpa Switch
+     * @param direction - switch direction
+     * @param isReset - whether this is a reset-path
+     */
+    virtual void NotifyDpaSwitch(DpaSwitchDir direction, bool isReset = false) = 0;
+ 
+    /**
+     * @Description Notify an app died event.
+     * @param bundleName - bundle name of the died app
+     */
+    virtual void OnAppDied(const std::string &bundleName) = 0;
 
 #ifdef FEATURE_VAP_CSA_FOLLOW
     /**

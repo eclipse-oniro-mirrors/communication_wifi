@@ -147,7 +147,12 @@ ErrCode WifiDeviceServiceImpl::EnableWifi()
     if (errCode != WIFI_OPT_SUCCESS) {
         return errCode;
     }
-
+#ifndef OHOS_ARCH_LITE
+    if (WifiManager::GetInstance().GetWifiTogglerManager()->IsDpaSwitchingInClone()) {
+        WIFI_LOGW("D2A is switching.");
+        return WIFI_OPT_SUCCESS;
+    }
+#endif
     if (m_instId == INSTID_WLAN0) {
         WifiConfigCenter::GetInstance().SetWifiToggledState(WIFI_STATE_ENABLED);
 #ifndef OHOS_ARCH_LITE
@@ -202,39 +207,24 @@ ErrCode WifiDeviceServiceImpl::EnableSemiWifi()
     WIFI_LOGI("EnableSemiWifi(), pid:%{public}d, uid:%{public}d, BundleName:%{public}s.",
         GetCallingPid(), GetCallingUid(), GetBundleName().c_str());
 #endif
-    if (!WifiAuthCenter::IsSystemAccess()) {
-        WIFI_LOGE("EnableSemiWifi: NOT System APP, PERMISSION_DENIED!");
-        return WIFI_OPT_NON_SYSTEMAPP;
+    ErrCode errCode = CheckCanEnableSemiWifi();
+    if (errCode != WIFI_OPT_SUCCESS) {
+        return errCode;
     }
-    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("EnableSemiWifi:VerifySetWifiInfoPermission PERMISSION_DENIED!");
-        return WIFI_OPT_PERMISSION_DENIED;
-    }
-
-    if (WifiPermissionUtils::VerifyWifiConnectionPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("EnableSemiWifi:VerifyWifiConnectionPermission PERMISSION_DENIED!");
-        return WIFI_OPT_PERMISSION_DENIED;
-    }
-#ifndef OHOS_ARCH_LITE
-    if (WifiManager::GetInstance().GetWifiEventSubscriberManager()->IsMdmForbidden()) {
-        WIFI_LOGE("EnableSemiWifi: Mdm forbidden PERMISSION_DENIED!");
-        return WIFI_OPT_ENTERPRISE_DENIED;
-    }
-    if (WifiManager::GetInstance().GetWifiTogglerManager()->IsSatelliteStateStart()) {
-        WIFI_LOGI("current satellite mode and can not use sta, open failed!");
-        return WIFI_OPT_FORBID_AIRPLANE;
-    }
-#endif
-    if (m_instId == INSTID_WLAN0 && IsDisableWifiProhibitedByEdm()) {
-        WIFI_LOGE("DisableWifi:wifi is prohibited by EDM!");
-        return WIFI_OPT_FAILED;
-    }
-    
     if (m_instId == INSTID_WLAN0 || m_instId == INSTID_WLAN1) {
-        WifiConfigCenter::GetInstance().SetWifiToggledState(WIFI_STATE_SEMI_ENABLED);
 #ifndef OHOS_ARCH_LITE
         WifiSettings::GetInstance().SetWifiToggleCaller(GetCallingPid(), m_instId);
+        std::string callerBundleName = "";
+        if (GetBundleNameByUid(GetCallingUid(), callerBundleName) != WIFI_OPT_FAILED && !callerBundleName.empty() &&
+            callerBundleName == WifiSettings::GetInstance().GetPackageName("DATA_CLONE")) {
+            IEnhanceService *pEnhanceService = WifiServiceManager::GetInstance().GetEnhanceServiceInst();
+            if (pEnhanceService != nullptr) {
+                pEnhanceService->NotifyDpaSwitch(DpaSwitchDir::A_TO_D);
+                return WIFI_OPT_SUCCESS;
+            }
+        }
 #endif
+        WifiConfigCenter::GetInstance().SetWifiToggledState(WIFI_STATE_SEMI_ENABLED);
     }
 
     if (m_instId == INSTID_WLAN0) {
@@ -1962,6 +1952,38 @@ ErrCode WifiDeviceServiceImpl::CheckCanEnableWifi(void)
             interval,
             waitMils);
         usleep(waitMils * MSEC);
+    }
+    return WIFI_OPT_SUCCESS;
+}
+
+ErrCode WifiDeviceServiceImpl::CheckCanEnableSemiWifi(void)
+{
+    if (!WifiAuthCenter::IsSystemAccess()) {
+        WIFI_LOGE("EnableSemiWifi: NOT System APP, PERMISSION_DENIED!");
+        return WIFI_OPT_NON_SYSTEMAPP;
+    }
+    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("EnableSemiWifi:VerifySetWifiInfoPermission PERMISSION_DENIED!");
+        return WIFI_OPT_PERMISSION_DENIED;
+    }
+ 
+    if (WifiPermissionUtils::VerifyWifiConnectionPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("EnableSemiWifi:VerifyWifiConnectionPermission PERMISSION_DENIED!");
+        return WIFI_OPT_PERMISSION_DENIED;
+    }
+#ifndef OHOS_ARCH_LITE
+    if (WifiManager::GetInstance().GetWifiEventSubscriberManager()->IsMdmForbidden()) {
+        WIFI_LOGE("EnableSemiWifi: Mdm forbidden PERMISSION_DENIED!");
+        return WIFI_OPT_ENTERPRISE_DENIED;
+    }
+    if (WifiManager::GetInstance().GetWifiTogglerManager()->IsSatelliteStateStart()) {
+        WIFI_LOGI("current satellite mode and can not use sta, open failed!");
+        return WIFI_OPT_FORBID_AIRPLANE;
+    }
+#endif
+    if (m_instId == INSTID_WLAN0 && IsDisableWifiProhibitedByEdm()) {
+        WIFI_LOGE("EnableSemiWifi:wifi is prohibited by EDM!");
+        return WIFI_OPT_FAILED;
     }
     return WIFI_OPT_SUCCESS;
 }
