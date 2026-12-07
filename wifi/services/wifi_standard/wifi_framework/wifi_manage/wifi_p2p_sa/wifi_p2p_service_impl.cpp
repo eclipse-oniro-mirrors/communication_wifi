@@ -236,9 +236,8 @@ ErrCode WifiP2pServiceImpl::StopDiscoverDevices(void)
 ErrCode WifiP2pServiceImpl::DiscoverServices(void)
 {
     WIFI_LOGI("DiscoverServices");
-    if (WifiPermissionUtils::VerifyGetWifiPeersMacPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("DiscoverServices:VerifyGetWifiLocalMacPermission or"
-            "VerifyGetWifiPeersPermission PERMISSION_DENIED!");
+    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("DiscoverServices:VerifySetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
 
@@ -325,8 +324,8 @@ ErrCode WifiP2pServiceImpl::PutLocalP2pService(const WifiP2pServiceInfo &srvInfo
 ErrCode WifiP2pServiceImpl::DeleteLocalP2pService(const WifiP2pServiceInfo &srvInfo)
 {
     WIFI_LOGI("DeleteLocalP2pService, service name is [%{public}s]", srvInfo.GetServiceName().c_str());
-    if (WifiPermissionUtils::VerifyGetWifiInfoInternalPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("DeleteLocalP2pService:VerifyGetWifiInfoInternalPermission PERMISSION_DENIED!");
+    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("DeleteLocalP2pService:VerifySetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
     if (!IsP2pServiceRunning()) {
@@ -346,8 +345,8 @@ ErrCode WifiP2pServiceImpl::AddDnsSdLocalP2pService(const std::string &instanceN
     const std::string &serviceType, const std::map<std::string, std::string> &txtMap, const std::string &serviceName)
 {
     WIFI_LOGI("AddDnsSdLocalP2pService");
-    if (WifiPermissionUtils::VerifyGetWifiInfoInternalPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("AddDnsSdLocalP2pService:VerifyGetWifiInfoInternalPermission PERMISSION_DENIED!");
+    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("AddDnsSdLocalP2pService:VerifySetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
     if (!IsP2pServiceRunning()) {
@@ -366,8 +365,8 @@ ErrCode WifiP2pServiceImpl::AddUpnpLocalP2pService(const std::string &uuid, cons
     const std::vector<std::string> &services, const std::string &serviceName)
 {
     WIFI_LOGI("AddUpnpLocalP2pService");
-    if (WifiPermissionUtils::VerifyGetWifiInfoInternalPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("AddUpnpLocalP2pService:VerifyGetWifiInfoInternalPermission PERMISSION_DENIED!");
+    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("AddUpnpLocalP2pService:VerifySetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
     if (!IsP2pServiceRunning()) {
@@ -934,20 +933,18 @@ ErrCode WifiP2pServiceImpl::QueryP2pServices(std::vector<WifiP2pServiceInfo> &se
 ErrCode WifiP2pServiceImpl::QueryLocalP2pServices(std::vector<WifiP2pServiceInfo> &services)
 {
     WIFI_LOGI("QueryLocalP2pServices");
-    if (WifiPermissionUtils::VerifyGetWifiInfoInternalPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("QueryLocalP2pServices:VerifyGetWifiInfoInternalPermission PERMISSION_DENIED!");
+    if (WifiPermissionUtils::VerifyGetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("QueryLocalP2pServices:VerifyGetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
     if (!IsP2pServiceRunning()) {
         WIFI_LOGE("P2pService is not running!");
-        services.clear();
-        return WIFI_OPT_SUCCESS;
+        return WIFI_OPT_P2P_NOT_OPENED;
     }
     IP2pService *pService = WifiServiceManager::GetInstance().GetP2pServiceInst();
     if (pService == nullptr) {
         WIFI_LOGE("Get P2P service failed!");
-        services.clear();
-        return WIFI_OPT_SUCCESS;
+        return WIFI_OPT_P2P_NOT_OPENED;
     }
     return pService->QueryLocalP2pServices(services);
 }
@@ -955,8 +952,8 @@ ErrCode WifiP2pServiceImpl::QueryLocalP2pServices(std::vector<WifiP2pServiceInfo
 ErrCode WifiP2pServiceImpl::QueryP2pServiceRequests(std::vector<WifiP2pServiceRequest> &requests)
 {
     WIFI_LOGI("QueryP2pServiceRequests");
-    if (WifiPermissionUtils::VerifyGetWifiInfoInternalPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("QueryP2pServiceRequests:VerifyGetWifiInfoInternalPermission PERMISSION_DENIED!");
+    if (WifiPermissionUtils::VerifyGetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("QueryP2pServiceRequests:VerifyGetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
     if (!IsP2pServiceRunning()) {
@@ -993,8 +990,8 @@ ErrCode WifiP2pServiceImpl::AddP2pServiceRequest(const WifiP2pServiceRequest &re
 ErrCode WifiP2pServiceImpl::RemoveP2pServiceRequest(const WifiP2pServiceRequest &request)
 {
     WIFI_LOGI("RemoveP2pServiceRequest");
-    if (WifiPermissionUtils::VerifyGetWifiInfoInternalPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("RemoveP2pServiceRequest:VerifyGetWifiInfoInternalPermission PERMISSION_DENIED!");
+    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("RemoveP2pServiceRequest:VerifySetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
     if (!IsP2pServiceRunning()) {
@@ -1012,8 +1009,8 @@ ErrCode WifiP2pServiceImpl::RemoveP2pServiceRequest(const WifiP2pServiceRequest 
 ErrCode WifiP2pServiceImpl::ClearP2pServiceRequests(void)
 {
     WIFI_LOGI("ClearP2pServiceRequests");
-    if (WifiPermissionUtils::VerifyGetWifiInfoInternalPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("ClearP2pServiceRequests:VerifyGetWifiInfoInternalPermission PERMISSION_DENIED!");
+    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("ClearP2pServiceRequests:VerifySetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
     if (!IsP2pServiceRunning()) {
@@ -1031,8 +1028,8 @@ ErrCode WifiP2pServiceImpl::ClearP2pServiceRequests(void)
 ErrCode WifiP2pServiceImpl::AddDnsSdServiceRequest(const std::string &instanceName, const std::string &serviceType)
 {
     WIFI_LOGI("AddDnsSdServiceRequest");
-    if (WifiPermissionUtils::VerifyGetWifiInfoInternalPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("AddDnsSdServiceRequest:VerifyGetWifiInfoInternalPermission PERMISSION_DENIED!");
+    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("AddDnsSdServiceRequest:VerifySetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
     if (!IsP2pServiceRunning()) {
@@ -1050,8 +1047,8 @@ ErrCode WifiP2pServiceImpl::AddDnsSdServiceRequest(const std::string &instanceNa
 ErrCode WifiP2pServiceImpl::AddUpnpServiceRequest(const std::string &searchTarget)
 {
     WIFI_LOGI("AddUpnpServiceRequest");
-    if (WifiPermissionUtils::VerifyGetWifiInfoInternalPermission() == PERMISSION_DENIED) {
-        WIFI_LOGE("AddUpnpServiceRequest:VerifyGetWifiInfoInternalPermission PERMISSION_DENIED!");
+    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("AddUpnpServiceRequest:VerifySetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
     if (!IsP2pServiceRunning()) {

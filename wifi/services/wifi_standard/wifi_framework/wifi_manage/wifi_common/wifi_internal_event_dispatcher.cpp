@@ -1051,6 +1051,22 @@ void WifiInternalEventDispatcher::HandleP2pConnectChange(sptr<IWifiP2pCallback> 
     }
 }
  
+void WifiInternalEventDispatcher::HandleP2pServiceDiscoveryResult(sptr<IWifiP2pCallback> &callback,
+    const WifiEventCallbackMsg &msg, int pid, int uid, int tokenId)
+{
+    WIFI_LOGD("%{public}s pid: %{public}d, uid: %{public}d, tokenId: %{private}d", __func__, pid, uid, tokenId);
+    if ((pid != 0) && (uid != 0) &&
+        WifiPermissionUtils::VerifyGetWifiPeersMacPermissionEx(pid, uid, tokenId) == PERMISSION_DENIED) {
+        WIFI_LOGD("%{public}s: GET_WIFI_PEERS_MAC PERMISSION_DENIED, pid: %{public}d, uid: %{public}d",
+            __func__, pid, uid);
+        WifiP2pDevice device = msg.p2pDevice;
+        device.SetDeviceAddress("00:00:00:00:00:00");
+        callback->OnP2pServiceDiscoveryResult(msg.p2pServiceDiscoveryInfo, device);
+    } else {
+        callback->OnP2pServiceDiscoveryResult(msg.p2pServiceDiscoveryInfo, msg.p2pDevice);
+    }
+}
+
 void WifiInternalEventDispatcher::HandleP2pPrivatePeerChange(sptr<IWifiP2pCallback> &callback,
     const WifiEventCallbackMsg &msg, int pid, int uid, int tokenId)
 {
@@ -1127,7 +1143,7 @@ void WifiInternalEventDispatcher::SendP2pCallbackMsg(sptr<IWifiP2pCallback> &cal
             callback->OnP2pChrErrCodeReport(msg.errCode);
             break;
         case WIFI_CBK_MSG_P2P_SERVICE_DISCOVERY_RESULT:
-            callback->OnP2pServiceDiscoveryResult(msg.p2pServiceDiscoveryInfo, msg.p2pDevice);
+            HandleP2pServiceDiscoveryResult(callback, msg, pid, uid, tokenId);
             break;
         default:
             WIFI_LOGI("UnKnown msgcode %{public}d", msg.msgCode);
