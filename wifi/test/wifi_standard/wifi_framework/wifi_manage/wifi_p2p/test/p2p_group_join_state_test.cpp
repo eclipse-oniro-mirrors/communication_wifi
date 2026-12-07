@@ -169,12 +169,9 @@ HWTEST_F(P2pGroupJoinStateTest, WhitelistedNonPbcInvitationNeedsConfirm, TestSiz
 
 HWTEST_F(P2pGroupJoinStateTest, GoInStateWithWhitelistedPbcInvitation, TestSize.Level1)
 {
-    /* on a whitelist hit GoInState sends the automatic accept message and returns without a dialog */
+    /* the pbc prov disc request saves the peer config; a whitelist hit makes GoInState auto accept */
+    AddSaveP2pConfig1();
     auto &stateMachine = pMockP2pPendant->GetP2pStateMachine();
-    WpsInfo wps;
-    wps.SetWpsMethod(WpsMethod::WPS_METHOD_PBC);
-    stateMachine.savedP2pConfig.SetDeviceAddress("AA:BB:CC:DD:EE:FF");
-    stateMachine.savedP2pConfig.SetWpsInfo(wps);
     P2pAdmissionPolicy::GetInstance().SetPolicy({"aa:bb:cc:dd:ee:ff"}, {});
     EXPECT_CALL(stateMachine,
         SendMessage(static_cast<int>(P2P_STATE_MACHINE_CMD::INTERNAL_CONN_USER_ACCEPT), _)).Times(1);
