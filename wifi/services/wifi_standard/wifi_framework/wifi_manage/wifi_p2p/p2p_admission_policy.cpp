@@ -37,19 +37,20 @@ std::string NormalizeDevAddr(const std::string &devAddr)
     return normalized;
 }
 
-void NormalizeList(const std::vector<std::string> &addrs, std::vector<std::string> &normalizedAddrs)
+bool NormalizeList(const std::vector<std::string> &addrs, std::vector<std::string> &normalizedAddrs)
 {
     normalizedAddrs.clear();
     for (const auto &addr : addrs) {
         std::string normalized = NormalizeDevAddr(addr);
         if (normalized.empty()) {
-            WIFI_LOGW("drop invalid device address: %{private}s", addr.c_str());
-            continue;
+            WIFI_LOGW("invalid device address: %{private}s", addr.c_str());
+            return false;
         }
         if (std::find(normalizedAddrs.begin(), normalizedAddrs.end(), normalized) == normalizedAddrs.end()) {
             normalizedAddrs.push_back(normalized);
         }
     }
+    return true;
 }
 } //namespace
 
@@ -59,18 +60,20 @@ P2pAdmissionPolicy &P2pAdmissionPolicy::GetInstance()
     return instance;
 }
 
-void P2pAdmissionPolicy::SetPolicy(const std::vector<std::string> &autoAcceptAddrs,
+bool P2pAdmissionPolicy::SetPolicy(const std::vector<std::string> &autoAcceptAddrs,
     const std::vector<std::string> &denieAddrs)
 {
     std::vector<std::string> whitelist;
     std::vector<std::string> blocklist;
-    NormalizeList(autoAcceptAddrs, whitelist);
-    NormalizeList(denieAddrs, blocklist);
+    if (!NormalizeList(autoAcceptAddrs, whitelist) || !NormalizeList(denieAddrs, blocklist)) {
+        return false;
+    }
     std::lock_guard<std::mutex> lock(mutex_);
     whitelist_ = whitelist;
     blocklist_ = blocklist;
     WIFI_LOGI("set p2p admission policy, whitelist %{public}zu, blocklist %{public}zu",
         whitelist_.size(), blocklist_.size());
+    return true;
 }
 
 bool P2pAdmissionPolicy::IsInWhitelist(const std::string &devAddr)

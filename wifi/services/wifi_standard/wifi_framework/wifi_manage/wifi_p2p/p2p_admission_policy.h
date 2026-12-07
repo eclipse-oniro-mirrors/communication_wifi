@@ -38,12 +38,14 @@ public:
 
     /**
      * @Description Replace the whole policy. Every address is normalized to lower case with ':'
-     * separators, and the entries that are not a valid device address are dropped.
+     * separators. When any address is invalid the whole request is rejected, so the policy keeps
+     * its previous value.
      *
      * @param autoAcceptAddrs - device address allowed to join without user confirmation
      * @param denieAddrs - device address denied from connecting to the group
+     * @return true - applied; false - at least one address is invalid, nothing is applied
      */
-    void SetPolicy(const std::vector<std::string> &autoAcceptAddrs, const std::vector<std::string> &denieAddrs);
+    bool SetPolicy(const std::vector<std::string> &autoAcceptAddrs, const std::vector<std::string> &denieAddrs);
 
     /**
      * @Description Check whether the device is allowed to join the group without user confirmation.

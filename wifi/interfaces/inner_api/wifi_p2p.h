@@ -409,7 +409,7 @@ public:
      *
      * @param autoAcceptAddrs - device address allowed to join without user confirmation
      * @param denieAddrs - device address denied from connecting to the group
-     * @return ErrCode - operation result
+     * @return ErrCode - operation result, WIFI_OPT_INVALID_PARAM when any address is invalid
      */
     virtual ErrCode SetP2pGroupConnectPolicy(const std::vector<std::string> &autoAcceptAddrs,
         const std::vector<std::string> &denieAddrs) = 0;

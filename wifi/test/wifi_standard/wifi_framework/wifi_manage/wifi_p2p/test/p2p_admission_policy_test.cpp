@@ -80,18 +80,30 @@ HWTEST_F(P2pAdmissionPolicyTest, AddressSeparatorIsNormalized, TestSize.Level1)
     EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("AA-BB-CC-DD-EE-FF"));
 }
 
-HWTEST_F(P2pAdmissionPolicyTest, InvalidAddressIsDropped, TestSize.Level1)
+HWTEST_F(P2pAdmissionPolicyTest, InvalidAddressRejectsWholePolicy, TestSize.Level1)
 {
-    P2pAdmissionPolicy::GetInstance().SetPolicy({"invalid-address", "aa:bb:cc:dd:ee:ff"}, {"zz:zz:zz:zz:zz:zz"});
-    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("invalid-address"));
-    EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("aa:bb:cc:dd:ee:ff"));
-    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlocklist("zz:zz:zz:zz:zz:zz"));
+    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().SetPolicy({"invalid-address", "aa:bb:cc:dd:ee:ff"}, {}));
+    /* the whole request is rejected, so the previous (empty) policy is kept */
+    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("aa:bb:cc:dd:ee:ff"));
 }
 
 HWTEST_F(P2pAdmissionPolicyTest, InvalidDevAddrNeverHits, TestSize.Level1)
 {
     EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInWhitelist(""));
     EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().IsInBlocklist("not-a-mac"));
+}
+
+HWTEST_F(P2pAdmissionPolicyTest, ValidAddrListIsApplied, TestSize.Level1)
+{
+    EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().SetPolicy({"aa:bb:cc:dd:ee:ff", "AA-BB-CC-DD-EE-01"}, {}));
+    EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("aa:bb:cc:dd:ee:ff"));
+    EXPECT_TRUE(P2pAdmissionPolicy::GetInstance().IsInWhitelist("aa:bb:cc:dd:ee:01"));
+}
+
+HWTEST_F(P2pAdmissionPolicyTest, InvalidAddrListIsRejected, TestSize.Level1)
+{
+    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().SetPolicy({"aa:bb:cc:dd:ee:ff", "aa:bb:cc:dd:ee"}, {}));
+    EXPECT_FALSE(P2pAdmissionPolicy::GetInstance().SetPolicy({}, {""}));
 }
 
 HWTEST_F(P2pAdmissionPolicyTest, SetPolicyIsFullReplacement, TestSize.Level1)

@@ -532,7 +532,10 @@ ErrCode WifiP2pServiceImpl::SetP2pGroupConnectPolicy(const std::vector<std::stri
         WIFI_LOGE("SetP2pGroupConnectPolicy:VerifySetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
-    P2pAdmissionPolicy::GetInstance().SetPolicy(autoAcceptAddrs, denieAddrs);
+    if (!P2pAdmissionPolicy::GetInstance().SetPolicy(autoAcceptAddrs, denieAddrs)) {
+        WIFI_LOGE("SetP2pGroupConnectPolicy:invalid device address in policy.");
+        return WIFI_OPT_INVALID_PARAM;
+    }
     return WIFI_OPT_SUCCESS;
 }
 #endif
