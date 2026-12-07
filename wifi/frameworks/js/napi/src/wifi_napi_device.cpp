@@ -596,7 +596,7 @@ ErrCode ProcessProxyConfig(const napi_env& env, const napi_value& object, WifiDe
                 cppConfig.wifiProxyconfig.configureMethod = ConfigureProxyMethod::AUTOCONFIGUE;
                 JsObjectToString(env, proxyConfig, "pacWebAddress", NAPI_MAX_STR_LENT,
                     cppConfig.wifiProxyconfig.autoProxyConfig.pacWebAddress);
-                ret = WIFI_OPT_NOT_SUPPORTED;
+                ret = WIFI_OPT_SUCCESS;
                 break;
             case ConfigureProxyMethod::MANUALCONFIGUE:
                 cppConfig.wifiProxyconfig.configureMethod = ConfigureProxyMethod::MANUALCONFIGUE;
