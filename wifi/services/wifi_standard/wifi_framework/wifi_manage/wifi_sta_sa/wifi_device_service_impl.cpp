@@ -218,7 +218,7 @@ ErrCode WifiDeviceServiceImpl::EnableSemiWifi()
         if (GetBundleNameByUid(GetCallingUid(), callerBundleName) != WIFI_OPT_FAILED && !callerBundleName.empty() &&
             callerBundleName == WifiSettings::GetInstance().GetPackageName("DATA_CLONE")) {
             IEnhanceService *pEnhanceService = WifiServiceManager::GetInstance().GetEnhanceServiceInst();
-            if (pEnhanceService != nullptr) {
+            if (pEnhanceService != nullptr && pEnhanceService->IsDpaSwitchAllowed()) {
                 pEnhanceService->NotifyDpaSwitch(DpaSwitchDir::A_TO_D);
                 return WIFI_OPT_SUCCESS;
             }
