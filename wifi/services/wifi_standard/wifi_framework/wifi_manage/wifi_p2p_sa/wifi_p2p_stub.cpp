@@ -21,6 +21,9 @@
 #include "wifi_common_def.h"
 #include "wifi_manager_service_ipc_interface_code.h"
 #include "ipc_skeleton.h"
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+#include "p2p_admission_policy.h"
+#endif
 
 DEFINE_WIFILOG_P2P_LABEL("WifiP2pStub");
 
@@ -209,6 +212,11 @@ void WifiP2pStub::InitHandleMap()
     handleFuncMap[static_cast<uint32_t>(P2PInterfaceCode::WIFI_SVR_CMD_P2P_REMOVE_GROUP_CLIENT)] = [this](uint32_t code,
         MessageParcel &data, MessageParcel &reply,
         MessageOption &option) { OnRemoveGroupClient(code, data, reply, option); };
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+    handleFuncMap[static_cast<uint32_t>(P2PInterfaceCode::WIFI_SVR_CMD_P2P_SET_CONNECT_POLICY)] = [this](uint32_t code,
+        MessageParcel &data, MessageParcel &reply,
+        MessageOption &option) { OnSetP2pGroupConnectPolicy(code, data, reply, option); };
+#endif
     handleFuncMap[static_cast<uint32_t>(P2PInterfaceCode::WIFI_SVR_CMD_P2P_DELETE_GROUP)] = [this](uint32_t code,
         MessageParcel &data, MessageParcel &reply, MessageOption &option) { OnDeleteGroup(code, data, reply, option); };
     handleFuncMap[static_cast<uint32_t>(P2PInterfaceCode::WIFI_SVR_CMD_P2P_CONNECT)] = [this](uint32_t code,
@@ -487,6 +495,40 @@ void WifiP2pStub::OnRemoveGroupClient(uint32_t code, MessageParcel &data, Messag
     reply.WriteInt32(ret);
     return;
 }
+
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+void WifiP2pStub::OnSetP2pGroupConnectPolicy(uint32_t code, MessageParcel &data, MessageParcel &reply,
+    MessageOption &option)
+{
+    WIFI_LOGD("run %{public}s code %{public}u, datasize %{public}zu", __func__, code, data.GetRawDataSize());
+    int32_t autoAcceptSize = data.ReadInt32();
+    if (autoAcceptSize < 0 || autoAcceptSize > MAX_P2P_ADMISSION_LIST_SIZE) {
+        reply.WriteInt32(0);
+        reply.WriteInt32(WIFI_OPT_INVALID_PARAM);
+        return;
+    }
+    std::vector<std::string> autoAcceptAddrs;
+    autoAcceptAddrs.reserve(autoAcceptSize);
+    for (int32_t i = 0; i < autoAcceptSize; ++i) {
+        autoAcceptAddrs.push_back(data.ReadString());
+    }
+    int32_t deniedSize = data.ReadInt32();
+    if (deniedSize < 0 || deniedSize > MAX_P2P_ADMISSION_LIST_SIZE) {
+        reply.WriteInt32(0);
+        reply.WriteInt32(WIFI_OPT_INVALID_PARAM);
+        return;
+    }
+    std::vector<std::string> denieAddrs;
+    denieAddrs.reserve(deniedSize);
+    for (int32_t i = 0; i < deniedSize; ++i) {
+        denieAddrs.push_back(data.ReadString());
+    }
+    ErrCode ret = SetP2pGroupConnectPolicy(autoAcceptAddrs, denieAddrs);
+    reply.WriteInt32(0);
+    reply.WriteInt32(ret);
+    return;
+}
+#endif
 
 void WifiP2pStub::OnDeleteGroup(uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option)
 {

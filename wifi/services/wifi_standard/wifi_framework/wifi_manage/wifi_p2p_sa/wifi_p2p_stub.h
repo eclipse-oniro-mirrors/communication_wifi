@@ -65,6 +65,10 @@ private:
     void OnCreateGroup(uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option);
     void OnRemoveGroup(uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option);
     void OnRemoveGroupClient(uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option);
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+    void OnSetP2pGroupConnectPolicy(uint32_t code, MessageParcel &data, MessageParcel &reply,
+        MessageOption &option);
+#endif
     void OnDeleteGroup(uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option);
     void OnP2pConnect(uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option);
     void OnP2pCancelConnect(uint32_t code, MessageParcel &data, MessageParcel &reply, MessageOption &option);

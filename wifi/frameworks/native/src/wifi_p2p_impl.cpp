@@ -222,6 +222,16 @@ ErrCode WifiP2pImpl::RemoveGroupClient(const GcInfo &info)
     return client_->RemoveGroupClient(info);
 }
 
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+ErrCode WifiP2pImpl::SetP2pGroupConnectPolicy(const std::vector<std::string> &autoAcceptAddrs,
+    const std::vector<std::string> &denieAddrs)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    RETURN_IF_FAIL(GetWifiP2pProxy());
+    return client_->SetP2pGroupConnectPolicy(autoAcceptAddrs, denieAddrs);
+}
+#endif
+
 ErrCode WifiP2pImpl::DeleteGroup(const WifiP2pGroupInfo &group)
 {
     std::lock_guard<std::mutex> lock(mutex_);

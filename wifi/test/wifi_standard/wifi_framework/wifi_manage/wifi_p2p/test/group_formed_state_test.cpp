@@ -18,6 +18,9 @@
 #include "group_formed_state.h"
 #include "mock_p2p_pendant.h"
 #include "mock_wifi_p2p_hal_interface.h"
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+#include "p2p_admission_policy.h"
+#endif
 
 using ::testing::_;
 using ::testing::Eq;
@@ -39,9 +42,15 @@ public:
         pGroupFormedState.reset(
             new GroupFormedState(pMockP2pPendant->GetP2pStateMachine(), groupManager, deviceManager));
         pGroupFormedState->Init();
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+        P2pAdmissionPolicy::GetInstance().SetPolicy({}, {});
+#endif
     }
     virtual void TearDown()
     {
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+        P2pAdmissionPolicy::GetInstance().SetPolicy({}, {});
+#endif
         pGroupFormedState.reset();
         EXPECT_CALL(WifiP2PHalInterface::GetInstance(), RegisterP2pCallback(_));
         pMockP2pPendant.reset();
@@ -79,6 +88,12 @@ public:
         device.SetPrimaryDeviceType("10-0050F204-5");
         pGroupFormedState->deviceManager.AddDevice(device);
     }
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+    P2pDeviceStatus GetClientStatus(const std::string &devAddr)
+    {
+        return pGroupFormedState->deviceManager.GetDevices(devAddr).GetP2pDeviceStatus();
+    }
+#endif
     std::unique_ptr<GroupFormedState> pGroupFormedState;
     std::unique_ptr<MockP2pPendant> pMockP2pPendant;
     WifiP2pGroupManager groupManager;
@@ -355,5 +370,50 @@ HWTEST_F(GroupFormedStateTest, ProcessCmdStartListen, TestSize.Level1)
     EXPECT_TRUE(pGroupFormedState->ExecuteStateMsg(msg));
     EXPECT_TRUE(pGroupFormedState->ExecuteStateMsg(msg));
 }
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+HWTEST_F(GroupFormedStateTest, ProcessConnectEvtBlocklistedClientIsKicked, TestSize.Level1)
+{
+    const std::string devAddr = "AA:BB:CC:DD:EE:FF";
+    AddGroupManager();
+    AddDeviceStateMachine();
+    /* the policy is set with the upper case address, it must still hit after normalization */
+    P2pAdmissionPolicy::GetInstance().SetPolicy({}, {devAddr});
+
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    WifiP2pDevice device;
+    device.SetDeviceAddress(devAddr);
+    msg->SetMessageObj(device);
+    msg->SetMessageName(static_cast<int>(P2P_STATE_MACHINE_CMD::AP_STA_CONNECTED));
+
+    EXPECT_CALL(WifiP2PHalInterface::GetInstance(), SetP2pGroupIdle(_, _))
+        .WillOnce(Return(WifiErrorNo::WIFI_HAL_OPT_OK));
+    EXPECT_CALL(WifiP2PHalInterface::GetInstance(), GroupClientRemove(devAddr))
+        .WillOnce(Return(WifiErrorNo::WIFI_HAL_OPT_OK));
+    EXPECT_TRUE(pGroupFormedState->ExecuteStateMsg(msg));
+    /* returns early on blocklist hit, so the client is not added to the GO client list */
+    EXPECT_TRUE(pMockP2pPendant->GetP2pStateMachine().curClientList.empty());
+}
+
+HWTEST_F(GroupFormedStateTest, ProcessConnectEvtClientNotBlocklistedIsAccepted, TestSize.Level1)
+{
+    const std::string devAddr = "AA:BB:CC:DD:EE:FF";
+    AddGroupManager();
+    AddDeviceStateMachine();
+    P2pAdmissionPolicy::GetInstance().SetPolicy({}, {"11:22:33:44:55:66"});
+
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    WifiP2pDevice device;
+    device.SetDeviceAddress(devAddr);
+    msg->SetMessageObj(device);
+    msg->SetMessageName(static_cast<int>(P2P_STATE_MACHINE_CMD::AP_STA_CONNECTED));
+
+    EXPECT_CALL(WifiP2PHalInterface::GetInstance(), SetP2pGroupIdle(_, _))
+        .WillOnce(Return(WifiErrorNo::WIFI_HAL_OPT_OK));
+    EXPECT_CALL(WifiP2PHalInterface::GetInstance(), GroupClientRemove(_)).Times(0);
+    EXPECT_TRUE(pGroupFormedState->ExecuteStateMsg(msg));
+    EXPECT_EQ(GetClientStatus(devAddr), P2pDeviceStatus::PDS_CONNECTED);
+    EXPECT_EQ(pMockP2pPendant->GetP2pStateMachine().curClientList.size(), static_cast<size_t>(1));
+}
+#endif
 }  // namespace Wifi
 }  // namespace OHOS

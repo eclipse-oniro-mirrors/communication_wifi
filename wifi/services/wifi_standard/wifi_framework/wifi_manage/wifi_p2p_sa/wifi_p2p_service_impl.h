@@ -168,6 +168,18 @@ public:
      */
     ErrCode RemoveGroupClient(const GcInfo &info) override;
 
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+    /**
+     * @Description Set p2p group connect policy, full replacement
+     *
+     * @param autoAcceptAddrs - device address allowed to join without user confirmation
+     * @param denieAddrs - device address denied from connecting to the group
+     * @return ErrCode - operation result
+     */
+    ErrCode SetP2pGroupConnectPolicy(const std::vector<std::string> &autoAcceptAddrs,
+        const std::vector<std::string> &denieAddrs) override;
+#endif
+
     /**
      * @Description Delete a p2p Group
      *

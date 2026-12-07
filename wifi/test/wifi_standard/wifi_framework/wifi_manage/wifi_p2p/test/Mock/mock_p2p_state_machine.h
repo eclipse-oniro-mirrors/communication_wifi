@@ -34,8 +34,19 @@ public:
               groupFormedState, groupNegotiationState, invltationRecelvedState, invitationRequestState, defaultState,
               disabledState, disablingState, enabledState, enablingState, groupFormationState, groupJoinState,
               groupOperatingState, idleState, invitingState, provisionDiscoveryState, groupRemoveState)
-    {}
+    {
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+        /* 只拦截 (int, const std::any&) 这一种，其余重载仍走基类；默认转发，保持其它用例行为不变 */
+        ON_CALL(*this, SendMessage(::testing::_, ::testing::_)).WillByDefault(
+            ::testing::Invoke([this](int msgName, const std::any &messageObj) {
+                P2pStateMachine::SendMessage(msgName, messageObj);
+            }));
+#endif
+    }
     ~MockP2pStateMachine() = default;
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+    MOCK_METHOD2(SendMessage, void(int msgName, const std::any &messageObj));
+#endif
     MOCK_METHOD0(Initialize, void());
     MOCK_METHOD1(IsConfigUnusable, P2pConfigErrCode(const WifiP2pConfigInternal &config));
     MOCK_METHOD0(DealGroupCreationFailed, void());

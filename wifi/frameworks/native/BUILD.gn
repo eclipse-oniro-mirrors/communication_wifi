@@ -401,6 +401,10 @@ ohos_source_set("wifi_scan_stub") {
       defines += [ "SUPPORT_RANDOM_MAC_ADDR" ]
     }
 
+    if (wifi_feature_p2p_admission) {
+      defines += [ "FEATURE_P2P_ADMISSION_SUPPORT" ]
+    }
+
     external_deps = [
       "bounds_checking_function:libsec_shared",
       "c_utils:utils",

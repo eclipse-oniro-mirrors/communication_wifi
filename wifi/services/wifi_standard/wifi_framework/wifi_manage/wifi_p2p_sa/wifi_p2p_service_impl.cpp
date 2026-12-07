@@ -35,6 +35,9 @@
 #include "mac_address.h"
 #include "p2p_define.h"
 #include "wifi_hisysevent.h"
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+#include "p2p_admission_policy.h"
+#endif
 
 DEFINE_WIFILOG_P2P_LABEL("WifiP2pServiceImpl");
 
@@ -518,6 +521,24 @@ ErrCode WifiP2pServiceImpl::RemoveGroupClient(const GcInfo &info)
     }
     return pService->RemoveGroupClient(info);
 }
+
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+ErrCode WifiP2pServiceImpl::SetP2pGroupConnectPolicy(const std::vector<std::string> &autoAcceptAddrs,
+    const std::vector<std::string> &denieAddrs)
+{
+    WIFI_LOGI("SetP2pGroupConnectPolicy autoAccept %{public}zu denied %{public}zu",
+        autoAcceptAddrs.size(), denieAddrs.size());
+    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("SetP2pGroupConnectPolicy:VerifySetWifiInfoPermission PERMISSION_DENIED!");
+        return WIFI_OPT_PERMISSION_DENIED;
+    }
+    if (!P2pAdmissionPolicy::GetInstance().SetPolicy(autoAcceptAddrs, denieAddrs)) {
+        WIFI_LOGE("SetP2pGroupConnectPolicy:invalid device address in policy.");
+        return WIFI_OPT_INVALID_PARAM;
+    }
+    return WIFI_OPT_SUCCESS;
+}
+#endif
 
 ErrCode WifiP2pServiceImpl::DeleteGroup(const WifiP2pGroupInfo &group)
 {

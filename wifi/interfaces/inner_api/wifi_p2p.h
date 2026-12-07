@@ -400,6 +400,20 @@ public:
      * @return ErrCode - operation result
      */
     virtual ErrCode AddUpnpServiceRequest(const std::string &searchTarget) = 0;
+
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+    /**
+     * @Description Set p2p group connect policy, full replacement. Devices in autoAcceptAddrs
+     * are allowed to join the group without user confirmation, devices in denieAddrs are rejected
+     * when connecting to the group.
+     *
+     * @param autoAcceptAddrs - device address allowed to join without user confirmation
+     * @param denieAddrs - device address denied from connecting to the group
+     * @return ErrCode - operation result, WIFI_OPT_INVALID_PARAM when any address is invalid
+     */
+    virtual ErrCode SetP2pGroupConnectPolicy(const std::vector<std::string> &autoAcceptAddrs,
+        const std::vector<std::string> &denieAddrs) = 0;
+#endif
 };
 }  // namespace Wifi
 }  // namespace OHOS

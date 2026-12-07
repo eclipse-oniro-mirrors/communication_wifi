@@ -15,6 +15,9 @@
 #include "p2p_group_join_state.h"
 #include "wifi_p2p_hal_interface.h"
 #include "p2p_state_machine.h"
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+#include "p2p_admission_policy.h"
+#endif
 #include "wifi_logger.h"
 
 DEFINE_WIFILOG_P2P_LABEL("P2pGroupJoinState");
@@ -28,6 +31,15 @@ P2pGroupJoinState::P2pGroupJoinState(
 void P2pGroupJoinState::GoInState()
 {
     WIFI_LOGI("GoInState");
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+    const WpsInfo &wps = p2pStateMachine.savedP2pConfig.GetWpsInfo();
+    if (IsWhitelistedPbcInvitation(wps, p2pStateMachine.savedP2pConfig.GetDeviceAddress())) {
+        WIFI_LOGI("pbc whitelist hit, auto accept without dialog");
+        p2pStateMachine.SendMessage(static_cast<int>(P2P_STATE_MACHINE_CMD::INTERNAL_CONN_USER_ACCEPT),
+            std::string(""));
+        return;
+    }
+#endif
     p2pStateMachine.NotifyUserInvitationReceivedMessage();
     p2pStateMachine.StartTimer(static_cast<int>(P2P_STATE_MACHINE_CMD::INTERNAL_CONN_USER_TIME_OUT),
         WSC_DIALOG_SELECT_TIMEOUT);
@@ -110,5 +122,14 @@ void P2pGroupJoinState::StartPbc(const WpsInfo &wps)
         }
     }
 }
+#ifdef FEATURE_P2P_ADMISSION_SUPPORT
+bool P2pGroupJoinState::IsWhitelistedPbcInvitation(const WpsInfo &wps, const std::string &devAddr)
+{
+    if (wps.GetWpsMethod() != WpsMethod::WPS_METHOD_PBC) {
+        return false;
+    }
+    return P2pAdmissionPolicy::GetInstance().IsInWhitelist(devAddr);
+}
+#endif
 } // namespace Wifi
 } // namespace OHOS
