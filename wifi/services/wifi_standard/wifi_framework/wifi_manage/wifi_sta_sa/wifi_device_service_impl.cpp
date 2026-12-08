@@ -149,8 +149,11 @@ ErrCode WifiDeviceServiceImpl::EnableWifi()
     }
 #ifndef OHOS_ARCH_LITE
     if (WifiManager::GetInstance().GetWifiTogglerManager()->IsDpaSwitchingInClone()) {
-        WIFI_LOGW("D2A is switching.");
-        return WIFI_OPT_SUCCESS;
+        IEnhanceService *pEnhanceService = WifiServiceManager::GetInstance().GetEnhanceServiceInst();
+        if (pEnhanceService != nullptr && pEnhanceService->IsDpaSwitchAllowed()) {
+            WIFI_LOGW("D2A is switching.");
+            return WIFI_OPT_SUCCESS;
+        }
     }
 #endif
     if (m_instId == INSTID_WLAN0) {
