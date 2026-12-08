@@ -2739,6 +2739,7 @@ void WifiDeviceProxy::ReadDeviceConfig(MessageParcel &reply, WifiDeviceConfig &c
     config.riskType = WifiRiskType(reply.ReadInt32());
 #endif
     config.meteredOverride = reply.ReadInt32();
+    config.macAddress = reply.ReadString();
 }
 
 ErrCode WifiDeviceProxy::GetDeviceConfig(const int &networkId, WifiDeviceConfig &config)

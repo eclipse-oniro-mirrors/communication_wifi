@@ -379,7 +379,7 @@ public:
         void DealNetworkCheck(InternalMessagePtr msg);
         void FoldStatusNotify(InternalMessagePtr msg);
         bool ProcessMessageByMacros(InternalMessagePtr msg);
-        void CheckBackgroundNetDetection(SystemNetWorkState netState, const std::string &portalUrl);
+        void CheckBackgroundNetDetection(SystemNetWorkState netState, const NetDetectionResultInfo &info);
 #ifdef DYNAMIC_ADJUST_WIFI_POWER_SAVE
         void DealWifiPowerSaveWhenScreenStatusNotify(InternalMessagePtr msg);
         void DealWifiPowerSaveWhenBatteryStatusNotify(InternalMessagePtr msg);
@@ -710,6 +710,13 @@ private:
     void AfterApLinkedprocess(std::string bssid);
 
     /**
+     * @Description  网络切换清理：关联完成后若新 SSID 与多设备无感认证会话 SSID 不一致
+     *               （从会话 SSID 切到其他 SSID），视同断链上送 PORTAL_NET_DISCONNECTED；
+     *               同 SSID 重联（漫游）与无会话不清理，副 STA（非 WLAN0）不上送。
+     */
+    void CheckPortalNetSsidChanged();
+
+    /**
      * @Description  Start to connect to network.
      *
      * @param networkId - the networkId of network which is going to be connected.(in)
@@ -755,7 +762,7 @@ private:
      * @param netState the state of connecting network(in)
      * @param portalUrl portal network redirection address
      */
-    void HandleNetCheckResult(SystemNetWorkState netState, const std::string &portalUrl);
+    void HandleNetCheckResult(SystemNetWorkState netState, const NetDetectionResultInfo &info);
 
     /**
      * @Description  update portalState
@@ -776,7 +783,7 @@ private:
      * @param netState the state of connecting network
      * @param url portal network redirection address
      */
-    void NetStateObserverCallback(SystemNetWorkState netState, std::string url);
+    void NetStateObserverCallback(SystemNetWorkState netState, const NetDetectionResultInfo &info);
 
     /**
      * @Description implementation of Register Eap Custom Handler
@@ -1193,6 +1200,7 @@ private:
 #endif
     void LogSignalInfo(WifiSignalPollInfo &signalInfo);
     void HandleNetCheckResultIsWorking(SystemNetWorkState netState, bool updatePortalAuthTime);
+    void HandleNetCheckResultByState(SystemNetWorkState netState, bool &updatePortalAuthTime);
     void HandleNetCheckResultIsPortal(SystemNetWorkState netState, bool updatePortalAuthTime);
     void HandleNetCheckResultIsNotWorking(SystemNetWorkState netState);
     void EnableScreenOffSignalPoll(int delayTime);
@@ -1257,6 +1265,8 @@ private:
     std::atomic<int> curForegroundAppUid_{WIFI_INVALID_UID};
     int staSignalPollDelayTime_ = STA_SIGNAL_POLL_DELAY;
     OperateResState lastCheckNetState_ = OperateResState::CONNECT_NETWORK_NORELATED;
+    /* 多设备无感认证会话绑定的 SSID：WORKING 时记录，断链/切网时清理 */
+    std::string lastPortalNetSsid_ = "";
     int isAudioOn_ = 0;
     SystemNetWorkState lastInternetIconStatus_ = SystemNetWorkState::NETWORK_DEFAULT_STATE;
     int32_t noInternetAccessCnt_ = 0;

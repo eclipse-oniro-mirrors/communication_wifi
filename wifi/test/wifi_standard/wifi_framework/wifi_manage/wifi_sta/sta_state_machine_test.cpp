@@ -950,7 +950,7 @@ public:
         EXPECT_CALL(WifiConfigCenter::GetInstance(), SaveLinkedInfo(_, _)).Times(TWO);
         pStaStateMachine->linkedInfo.connState = ConnState::CONNECTED;
         pStaStateMachine->linkedInfo.connTriggerMode = NETWORK_SELECTED_BY_BACKGROUND_PORTAL;
-        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_IS_WORKING, "");
+        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_IS_WORKING, {});
     }
 
     void HandleNetCheckResultSuccess3()
@@ -958,14 +958,14 @@ public:
         EXPECT_CALL(WifiConfigCenter::GetInstance(), GetIpInfo(_, _)).Times(AtLeast(1));
         EXPECT_CALL(WifiConfigCenter::GetInstance(), SaveLinkedInfo(_, _)).Times(TWO);
         pStaStateMachine->linkedInfo.connState = ConnState::CONNECTED;
-        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_IS_PORTAL, "");
+        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_IS_PORTAL, {});
     }
     void HandleNetCheckResultSuccess4()
     {
         EXPECT_CALL(WifiConfigCenter::GetInstance(), GetIpInfo(_, _)).Times(AtLeast(1));
         EXPECT_CALL(WifiConfigCenter::GetInstance(), SaveLinkedInfo(_, _)).Times(TWO);
         pStaStateMachine->linkedInfo.connState = ConnState::CONNECTED;
-        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_NOTWORKING, "");
+        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_NOTWORKING, {});
     }
 
     void HandleNetCheckResultSuccess5()
@@ -974,7 +974,7 @@ public:
         EXPECT_CALL(WifiConfigCenter::GetInstance(), SaveLinkedInfo(_, _)).Times(TWO);
         pStaStateMachine->linkedInfo.connState = ConnState::CONNECTED;
         pStaStateMachine->lastCheckNetState_ = OperateResState::CONNECT_CHECK_PORTAL;
-        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_IS_PORTAL, "");
+        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_IS_PORTAL, {});
     }
     
     void HandleNetCheckResultTxRxGoodButNoInternetFalseTest() const
@@ -985,13 +985,13 @@ public:
  
         EXPECT_CALL(WifiConfigCenter::GetInstance(), GetIpInfo(_, _)).Times(AtLeast(0));
         EXPECT_CALL(WifiConfigCenter::GetInstance(), SaveLinkedInfo(_, _)).Times(AtLeast(1));
-        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_NOTWORKING, "");
+        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_NOTWORKING, {});
     }
 
     void HandleNetCheckResultFail()
     {
         pStaStateMachine->linkedInfo.connState = ConnState::DISCONNECTED;
-        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_NOTWORKING, "");
+        pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_NOTWORKING, {});
     }
 
     void TestHandleNetCheckResultIsPortal1()
@@ -2859,7 +2859,7 @@ HWTEST_F(StaStateMachineTest, HandleNetCheckResultSuccess6, TestSize.Level1)
     EXPECT_CALL(WifiConfigCenter::GetInstance(), SaveLinkedInfo(_, _)).Times(TWO);
     pStaStateMachine->linkedInfo.connState = ConnState::CONNECTED;
     pStaStateMachine->lastCheckNetState_ = OperateResState::CONNECT_CHECK_PORTAL;
-    pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_IS_WORKING, "");
+    pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_IS_WORKING, {});
 }
 
 HWTEST_F(StaStateMachineTest, HandleNetCheckResultSuccess7, TestSize.Level1)
@@ -2868,7 +2868,7 @@ HWTEST_F(StaStateMachineTest, HandleNetCheckResultSuccess7, TestSize.Level1)
     EXPECT_CALL(WifiConfigCenter::GetInstance(), SaveLinkedInfo(_, _)).Times(TWO);
     pStaStateMachine->linkedInfo.connState = ConnState::CONNECTED;
     pStaStateMachine->lastCheckNetState_ = OperateResState::CONNECT_NETWORK_ENABLED;
-    pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_IS_PORTAL, "");
+    pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_IS_PORTAL, {});
 }
 
 HWTEST_F(StaStateMachineTest, HandleNetCheckResultSuccess8, TestSize.Level1)
@@ -2877,7 +2877,7 @@ HWTEST_F(StaStateMachineTest, HandleNetCheckResultSuccess8, TestSize.Level1)
     EXPECT_CALL(WifiConfigCenter::GetInstance(), SaveLinkedInfo(_, _)).Times(TWO);
     pStaStateMachine->linkedInfo.connState = ConnState::CONNECTED;
     pStaStateMachine->lastCheckNetState_ = OperateResState::CONNECT_CHECK_PORTAL;
-    pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_NOTWORKING, "");
+    pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_NOTWORKING, {});
 }
 
 HWTEST_F(StaStateMachineTest, HandleNetCheckResultTxRxGoodButNoInternetTest, TestSize.Level1)
@@ -2890,7 +2890,7 @@ HWTEST_F(StaStateMachineTest, HandleNetCheckResultTxRxGoodButNoInternetTest, Tes
     EXPECT_CALL(WifiConfigCenter::GetInstance(), SaveLinkedInfo(_, _)).Times(AtLeast(1));
     EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(
         OperateResState::CONNECT_NETWORK_ENABLED, _, _)).Times(AtLeast(1));
-    pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_NOTWORKING, "");
+    pStaStateMachine->HandleNetCheckResult(SystemNetWorkState::NETWORK_NOTWORKING, {});
         
     IpQosMonitor::GetInstance().lastTxRxGood_ = false;
 }

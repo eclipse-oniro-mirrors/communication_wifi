@@ -272,7 +272,9 @@ ErrCode StaStateMachine::InitStaStateMachine()
         return WIFI_OPT_FAILED;
     }
     m_NetWorkState->SetNetStateCallback(
-        [this](SystemNetWorkState netState, std::string url) { this->NetStateObserverCallback(netState, url); });
+        [this](SystemNetWorkState netState, const NetDetectionResultInfo &info) {
+            this->NetStateObserverCallback(netState, info);
+        });
 #ifdef EXTENSIBLE_AUTHENTICATION
     NetEapObserver::GetInstance().SetRegisterCustomEapCallback(
         [this](const std::string &regCmd) { this->RegisterCustomEapCallback(regCmd); });
@@ -1446,6 +1448,7 @@ void StaStateMachine::SeparatedState::GoInState()
     pStaStateMachine->StopDhcp(true, true);
     pStaStateMachine->isRoam = false;
     pStaStateMachine->mPortalUrl = "";
+    pStaStateMachine->lastPortalNetSsid_.clear();
     // Update net supplier info to disable network
 #ifndef OHOS_ARCH_LITE
     if (pStaStateMachine->NetSupplierInfo != nullptr) {
@@ -1460,6 +1463,11 @@ void StaStateMachine::SeparatedState::GoInState()
     pStaStateMachine->SaveLinkstate(ConnState::DISCONNECTED, DetailedState::DISCONNECTED);
     pStaStateMachine->InvokeOnStaConnChanged(OperateResState::DISCONNECT_DISCONNECTED, pStaStateMachine->linkedInfo);
     pStaStateMachine->InvokeOnStaConnChanged(OperateResState::CONNECT_EMLSR_END, pStaStateMachine->linkedInfo);
+    /* The share engine tracks the primary STA only: skip the disconnect notify for
+     * secondary STA instances (WiFi2), or it would wrongly abort an active share. */
+    if (pStaStateMachine->enhanceService_ != nullptr && pStaStateMachine->m_instId == INSTID_WLAN0) {
+        pStaStateMachine->enhanceService_->NotifyPortalNetState(PortalNetState::PORTAL_NET_DISCONNECTED);
+    }
     /* clear connection information. */
     pStaStateMachine->InitWifiLinkedInfo();
     pStaStateMachine->targetNetworkId_ = INVALID_NETWORK_ID;
@@ -2597,7 +2605,7 @@ OHOS::ErrCode StaStateMachine::StartPortalLogin(int netId, std::string url, int 
     }
     return err;
 }
- 
+
 void StaStateMachine::RecordPortalInfo()
 {
     std::string wifiCountryCode;
@@ -2726,9 +2734,9 @@ void StaStateMachine::UpdatePortalState(SystemNetWorkState netState, bool &updat
         portalEventValues.at(portalState) : HISYS_EVENT_DEFAULT_VALUE);
 }
 
-void StaStateMachine::NetStateObserverCallback(SystemNetWorkState netState, std::string url)
+void StaStateMachine::NetStateObserverCallback(SystemNetWorkState netState, const NetDetectionResultInfo &info)
 {
-    SendMessage(WIFI_SVR_CMD_STA_NET_DETECTION_NOTIFY_EVENT, netState, 0, url);
+    SendMessage(WIFI_SVR_CMD_STA_NET_DETECTION_NOTIFY_EVENT, netState, 0, info);
 #ifndef OHOS_ARCH_LITE
     if (enhanceService_ == nullptr) {
         WIFI_LOGE("NetStateObserverCallback, enhanceService is null");
@@ -2791,7 +2799,7 @@ void StaStateMachine::ReplyCustomEapDataCallback(int result, const std::string &
 #endif
 }
 
-void StaStateMachine::HandleNetCheckResult(SystemNetWorkState netState, const std::string &portalUrl)
+void StaStateMachine::HandleNetCheckResult(SystemNetWorkState netState, const NetDetectionResultInfo &info)
 {
     WIFI_LOGD("Enter HandleNetCheckResult, netState:%{public}d screen:%{public}d "
         "oldPortalState:%{public}d chrFlag:%{public}d.",
@@ -2801,8 +2809,15 @@ void StaStateMachine::HandleNetCheckResult(SystemNetWorkState netState, const st
         EnhanceWriteIsInternetHiSysEvent(NO_NETWORK);
         return;
     }
-    if (!portalUrl.empty()) {
-        mPortalUrl = portalUrl;
+    if (!info.urlRedirect.empty()) {
+        mPortalUrl = info.urlRedirect;
+    }
+    /* 能力位上送：普通 portal 未携带能力字段时默认 false，不触碰增强链路；
+     * 分享引擎只关注主 STA（WLAN0）链路 */
+    if (info.capability.HasMultiDeviceCapability()) {
+        if (enhanceService_ != nullptr && m_instId == INSTID_WLAN0) {
+            enhanceService_->NotifyPortalCapability(linkedInfo.ssid, info.capability);
+        }
     }
     bool isTxRxGoodButNoInternet = false;
     /*when detect result is NETWORK_NOTWORKING but tx rx is good, considered as NETWORK_IS_WORKING*/
@@ -2820,6 +2835,17 @@ void StaStateMachine::HandleNetCheckResult(SystemNetWorkState netState, const st
     }
 #endif
     bool updatePortalAuthTime = false;
+    HandleNetCheckResultByState(netState, updatePortalAuthTime);
+#ifndef OHOS_ARCH_LITE
+    SyncDeviceEverConnectedState(true);
+#endif
+    autoPullBrowserFlag = true;
+    TryModifyPortalAttribute(netState);
+    HandleInternetAccessChanged(netState);
+}
+
+void StaStateMachine::HandleNetCheckResultByState(SystemNetWorkState netState, bool &updatePortalAuthTime)
+{
     if (netState == SystemNetWorkState::NETWORK_IS_WORKING) {
         HandleNetCheckResultIsWorking(netState, updatePortalAuthTime);
 #ifdef FEATURE_WIFI_ENHANCE_SWITCH_SUPPORT
@@ -2839,12 +2865,6 @@ void StaStateMachine::HandleNetCheckResult(SystemNetWorkState netState, const st
 #endif
         HandleNetCheckResultIsNotWorking(netState);
     }
-#ifndef OHOS_ARCH_LITE
-    SyncDeviceEverConnectedState(true);
-#endif
-    autoPullBrowserFlag = true;
-    TryModifyPortalAttribute(netState);
-    HandleInternetAccessChanged(netState);
 }
 
 void StaStateMachine::HandleNetCheckResultIsWorking(SystemNetWorkState netState, bool updatePortalAuthTime)
@@ -2859,10 +2879,19 @@ void StaStateMachine::HandleNetCheckResultIsWorking(SystemNetWorkState netState,
     WifiConfigCenter::GetInstance().SetWifiSelfcureResetEntered(false);
     SaveLinkstate(ConnState::CONNECTED, DetailedState::WORKING);
     InvokeOnStaConnChanged(OperateResState::CONNECT_NETWORK_ENABLED, linkedInfo);
+    // 仅两种变化上报分享触发：a) portal 未认证(CONNECT_CHECK_PORTAL) → working（A 重新认证）；
+    // b) 断开后重连(NORELATED) → working（WiFi 开关重启）；周期复检（仍为 WORKING）不上报
+    bool isPortalWorkingTransition =
+        (lastCheckNetState_ == OperateResState::CONNECT_CHECK_PORTAL ||
+         lastCheckNetState_ == OperateResState::CONNECT_NETWORK_NORELATED);
     lastCheckNetState_ = OperateResState::CONNECT_NETWORK_ENABLED;
     InsertOrUpdateNetworkStatusHistory(NetworkStatus::HAS_INTERNET, updatePortalAuthTime);
     if (getCurrentWifiDeviceConfig().isPortal) {
         StartDetectTimer(DETECT_TYPE_PERIODIC);
+        if (enhanceService_ != nullptr && isPortalWorkingTransition && m_instId == INSTID_WLAN0) {
+            lastPortalNetSsid_ = linkedInfo.ssid;
+            enhanceService_->NotifyPortalNetState(PortalNetState::PORTAL_NET_WORKING);
+        }
     }
     mPortalUrl = "";
     if (linkedInfo.connTriggerMode == NETWORK_SELECTED_BY_BACKGROUND_PORTAL) {
@@ -3383,7 +3412,7 @@ void StaStateMachine::LinkedState::UpdateExpandOffset()
 }
 
 void StaStateMachine::LinkedState::CheckBackgroundNetDetection(SystemNetWorkState netState,
-    const std::string &portalUrl)
+    const NetDetectionResultInfo &info)
 {
     OperateResState curCheckNetState = OperateResState::CONNECT_NETWORK_NORELATED;
     switch (netState) {
@@ -3410,7 +3439,7 @@ void StaStateMachine::LinkedState::CheckBackgroundNetDetection(SystemNetWorkStat
     } else {
         UpdateNetDetectHistory(netState);
         pStaStateMachine->lastCheckNetState_ = OperateResState::CONNECT_NETWORK_NORELATED;
-        pStaStateMachine->HandleNetCheckResult(netState, portalUrl);
+        pStaStateMachine->HandleNetCheckResult(netState, info);
     }
 }
 
@@ -3422,16 +3451,16 @@ void StaStateMachine::LinkedState::NetDetectionNotify(InternalMessagePtr msg)
     }
  
     SystemNetWorkState netstate = static_cast<SystemNetWorkState>(msg->GetParam1());
-    std::string url;
-    if (!msg->GetMessageObj(url)) {
-        WIFI_LOGW("Failed to obtain portal url.");
+    NetDetectionResultInfo info;
+    if (!msg->GetMessageObj(info)) {
+        WIFI_LOGW("Failed to obtain net detection result info.");
     }
-    WIFI_HILOG_COMM_INFO("netdetection, netstate:%{public}d url:%{private}s\n", netstate, url.c_str());
+    WIFI_HILOG_COMM_INFO("netdetection, netstate:%{public}d url:%{private}s\n", netstate, info.urlRedirect.c_str());
     if (pStaStateMachine->linkedInfo.connTriggerMode == NETWORK_SELECTED_BY_BACKGROUND_PORTAL) {
-        CheckBackgroundNetDetection(netstate, url);
+        CheckBackgroundNetDetection(netstate, info);
     } else {
         UpdateNetDetectHistory(netstate);
-        pStaStateMachine->HandleNetCheckResult(netstate, url);
+        pStaStateMachine->HandleNetCheckResult(netstate, info);
     }
 }
 
@@ -3976,6 +4005,21 @@ void StaStateMachine::AfterApLinkedprocess(std::string bssid)
     linkedInfo.macAddress = macAddr;
     linkedInfo.ifHiddenSSID = deviceConfig.hiddenSSID;
     WifiConfigCenter::GetInstance().SetWifiLinkedStandardAndMaxSpeed(linkedInfo);
+    CheckPortalNetSsidChanged();
+}
+
+/* 网络切换（从会话 SSID 切到其他 SSID）视同断链：上送 DISCONNECTED 清理多设备无感认证状态。
+ * 同 SSID 重联（漫游/信号重连）不清理；无会话（未记录 SSID）不清理；仅限主 STA（WLAN0）。 */
+void StaStateMachine::CheckPortalNetSsidChanged()
+{
+    if (lastPortalNetSsid_.empty() || linkedInfo.ssid == lastPortalNetSsid_) {
+        return;
+    }
+    WIFI_LOGI("Portal session ssid changed, notify disconnect for multi device\n");
+    lastPortalNetSsid_.clear();
+    if (enhanceService_ != nullptr && m_instId == INSTID_WLAN0) {
+        enhanceService_->NotifyPortalNetState(PortalNetState::PORTAL_NET_DISCONNECTED);
+    }
 }
 
 void StaStateMachine::EnableScreenOffSignalPoll(int delayTime)

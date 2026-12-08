@@ -28,6 +28,11 @@
 
 namespace OHOS {
 namespace Wifi {
+struct NetDetectionResultInfo {
+    std::string urlRedirect;
+    NetManagerStandard::PortalCapability capability;
+};
+
 class NetStateObserver : public NetManagerStandard::NetDetectionCallbackStub {
 public:
     /**
@@ -59,7 +64,8 @@ public:
      *
      * @param callback - callback func
      */
-    void SetNetStateCallback(const std::function<void(SystemNetWorkState, std::string)> &callback);
+    void SetNetStateCallback(const std::function<void(SystemNetWorkState,
+        const NetDetectionResultInfo &)> &callback);
 
     /**
      * @Description callback function used to notify the detection result after the NetConnManager detection ends
@@ -68,8 +74,8 @@ public:
      * @param urlRedirect - portal network redirection address
      * @return detect if successful, 0 indicates success, others indicate failure error codes
      */
-    int32_t OnNetDetectionResultChanged(
-        NetManagerStandard::NetDetectionResultCode detectionResult, const std::string &urlRedirect) override;
+    int32_t OnNetDetectionResultChanged(NetManagerStandard::NetDetectionResultCode detectionResult,
+        const std::string &urlRedirect) override;
 
     /**
      * @Description get network ID
@@ -94,7 +100,7 @@ public:
 private:
     sptr<NetManagerStandard::NetHandle> GetWifiNetworkHandle();
 public:
-    std::function<void(SystemNetWorkState, std::string)> m_callback;
+    std::function<void(SystemNetWorkState, const NetDetectionResultInfo &)> m_callback;
 };
 }
 }

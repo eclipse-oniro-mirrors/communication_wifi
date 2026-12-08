@@ -154,6 +154,8 @@ static void ParseDeviceConfigs(IpcIo *reply, std::vector<WifiDeviceConfig> &resu
         (void)ReadInt32(reply, &riskTypeValue);
         config.riskType = WifiRiskType(riskTypeValue);
 #endif
+    const char *macAddr = reinterpret_cast<const char *>(ReadString(reply, &readLen));
+    config.macAddress = (macAddr != nullptr) ? macAddr : "";
         result.emplace_back(config);
         std::string().swap(config.preSharedKey);
     }
