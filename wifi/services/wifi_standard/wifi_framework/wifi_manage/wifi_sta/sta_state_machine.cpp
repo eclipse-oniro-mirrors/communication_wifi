@@ -3011,7 +3011,10 @@ void StaStateMachine::PublishPortalNitificationAndLogin()
     ShowPortalNitification();
     portalReCheck_ = false;
 #endif
-    if (!autoPullBrowserFlag) {
+    // 后台探测连接仅用于检测是否为 Portal：随后会主动断开该连接以等待用户
+    // 通过通知重新连接，此阶段不能自动拉起认证页，否则认证页会随连接断开而退出。
+    if (!autoPullBrowserFlag &&
+        linkedInfo.connTriggerMode != NETWORK_SELECTED_BY_BACKGROUND_PORTAL) {
         HandlePortalNetworkPorcess();
         autoPullBrowserFlag = true;
     }
