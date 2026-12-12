@@ -47,10 +47,17 @@ WifiP2pUpnpServiceInfo::WifiP2pUpnpServiceInfo(std::vector<std::string> &queryLi
 ErrCode WifiP2pUpnpServiceInfo::Check(const std::string &uuid, const std::string &device,
     const std::vector<std::string> &services, const std::string &svrName)
 {
-    (void)services;
+    if (uuid.empty() || device.empty() || svrName.empty() || device.find(' ') != std::string::npos) {
+        return WIFI_OPT_INVALID_PARAM;
+    }
     if (!IsStandardUuid(uuid) || device.size() > MAX_UPNP_DEVICE_LEN ||
         svrName.size() > MAX_UPNP_SERVICE_NAME_LEN) {
         return WIFI_OPT_INVALID_PARAM;
+    }
+    for (unsigned long i = 0; i < services.size(); ++i) {
+        if (services.at(i).size() > MAX_UPNP_SERVICE_LEN) {
+            return WIFI_OPT_INVALID_PARAM;
+        }
     }
     return WIFI_OPT_SUCCESS;
 }

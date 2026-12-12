@@ -14,9 +14,28 @@
  */
 #include "wifi_p2p_dns_sd_service_request.h"
 #include "wifi_p2p_dns_sd_service_info.h"
+#include "wifi_common_util.h"
 
 namespace OHOS {
 namespace Wifi {
+std::string WifiP2pDnsSdServiceRequest::DnsHexToBytes(const std::string &hex)
+{
+    std::string bytes;
+    if ((hex.size() & 1) != 0) {
+        return bytes;
+    }
+    constexpr int hexPairLen = 2;
+    for (size_t i = 0; i + 1 < hex.size(); i += hexPairLen) {
+        std::string pair = hex.substr(i, hexPairLen);
+        int value = CheckDataLegalHex(pair);
+        if (value == 0 && pair != "00") {
+            return "";
+        }
+        bytes.push_back(static_cast<char>(value));
+    }
+    return bytes;
+}
+
 WifiP2pDnsSdServiceRequest::WifiP2pDnsSdServiceRequest(const std::string &query)
     : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_BONJOUR, query)
 {}
@@ -26,29 +45,27 @@ WifiP2pDnsSdServiceRequest::WifiP2pDnsSdServiceRequest()
 
 WifiP2pDnsSdServiceRequest::WifiP2pDnsSdServiceRequest(const std::string &dnsQuery, int dnsType, int version)
     : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_BONJOUR,
-          WifiP2pDnsSdServiceInfo::BuildRequest(dnsQuery, dnsType, version))
+          WifiP2pDnsSdServiceRequest::DnsHexToBytes(
+              WifiP2pDnsSdServiceInfo::BuildRequest(dnsQuery, dnsType, version)))
 {}
 
-WifiP2pDnsSdServiceRequest WifiP2pDnsSdServiceRequest::Create()
-{
-    WifiP2pDnsSdServiceRequest req;
-    return req;
-}
-
-WifiP2pDnsSdServiceRequest WifiP2pDnsSdServiceRequest::Create(const std::string &serviceType)
-{
-    WifiP2pDnsSdServiceRequest req(
-        serviceType + ".local.", WifiP2pDnsSdServiceInfo::DNS_PTR_TYPE, WifiP2pDnsSdServiceInfo::VERSION_1);
-    return req;
-}
-
-WifiP2pDnsSdServiceRequest WifiP2pDnsSdServiceRequest::Create(
+std::optional<WifiP2pDnsSdServiceRequest> WifiP2pDnsSdServiceRequest::Create(
     const std::string &instanceName, const std::string &serviceType)
 {
-    WifiP2pDnsSdServiceRequest req(instanceName + "." + serviceType + ".local.",
-        WifiP2pDnsSdServiceInfo::DNS_TXT_TYPE,
-        WifiP2pDnsSdServiceInfo::VERSION_1);
-    return req;
+    if (instanceName.size() > WifiP2pDnsSdServiceInfo::MAX_DNS_SD_NAME_LEN ||
+        serviceType.size() > WifiP2pDnsSdServiceInfo::MAX_DNS_SD_NAME_LEN ||
+        (!instanceName.empty() && serviceType.empty())) {
+        return std::nullopt;
+    }
+    if (instanceName.empty() && serviceType.empty()) {
+        return WifiP2pDnsSdServiceRequest();
+    }
+    if (instanceName.empty()) {
+        return WifiP2pDnsSdServiceRequest(
+            serviceType + ".local.", WifiP2pDnsSdServiceInfo::DNS_PTR_TYPE, WifiP2pDnsSdServiceInfo::VERSION_1);
+    }
+    return WifiP2pDnsSdServiceRequest(instanceName + "." + serviceType + ".local.",
+        WifiP2pDnsSdServiceInfo::DNS_TXT_TYPE, WifiP2pDnsSdServiceInfo::VERSION_1);
 }
 }  // namespace Wifi
 }  // namespace OHOS

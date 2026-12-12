@@ -96,6 +96,12 @@ HWTEST_F(WifiP2pDnsSdServiceInfoTest, CheckInvalidParam, TestSize.Level1)
         ErrCode::WIFI_OPT_INVALID_PARAM);
     EXPECT_EQ(WifiP2pDnsSdServiceInfo::Check("instance", "_test._tcp", txtMap, overLen),
         ErrCode::WIFI_OPT_INVALID_PARAM);
+    EXPECT_EQ(WifiP2pDnsSdServiceInfo::Check("", "_test._tcp", txtMap, "svc"),
+        ErrCode::WIFI_OPT_INVALID_PARAM);
+    EXPECT_EQ(WifiP2pDnsSdServiceInfo::Check("instance", "", txtMap, "svc"),
+        ErrCode::WIFI_OPT_INVALID_PARAM);
+    EXPECT_EQ(WifiP2pDnsSdServiceInfo::Check("instance", "_test._tcp", txtMap, ""),
+        ErrCode::WIFI_OPT_INVALID_PARAM);
 }
 }  // namespace Wifi
 }  // namespace OHOS

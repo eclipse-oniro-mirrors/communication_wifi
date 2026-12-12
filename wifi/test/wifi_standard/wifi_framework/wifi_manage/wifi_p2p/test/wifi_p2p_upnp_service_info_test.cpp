@@ -94,5 +94,34 @@ HWTEST_F(WifiP2pUpnpServiceInfoTest, CheckInvalidLength, TestSize.Level1)
     EXPECT_EQ(WifiP2pUpnpServiceInfo::Check(uuid, "device", services, overName),
         ErrCode::WIFI_OPT_INVALID_PARAM);
 }
+
+HWTEST_F(WifiP2pUpnpServiceInfoTest, CheckEmptyField, TestSize.Level1)
+{
+    const std::string uuid = "550e8400-e29b-41d4-a716-446655440000";
+    std::vector<std::string> services;
+    EXPECT_EQ(WifiP2pUpnpServiceInfo::Check("", "device", services, "svc"), ErrCode::WIFI_OPT_INVALID_PARAM);
+    EXPECT_EQ(WifiP2pUpnpServiceInfo::Check(uuid, "", services, "svc"), ErrCode::WIFI_OPT_INVALID_PARAM);
+    EXPECT_EQ(WifiP2pUpnpServiceInfo::Check(uuid, "device", services, ""), ErrCode::WIFI_OPT_INVALID_PARAM);
+}
+
+HWTEST_F(WifiP2pUpnpServiceInfoTest, CheckDeviceContainsSpace, TestSize.Level1)
+{
+    const std::string uuid = "550e8400-e29b-41d4-a716-446655440000";
+    std::vector<std::string> services;
+    EXPECT_EQ(WifiP2pUpnpServiceInfo::Check(uuid, "urn:schemas-upnp-org:device:Media Server:1",
+        services, "svc"), ErrCode::WIFI_OPT_INVALID_PARAM);
+}
+
+HWTEST_F(WifiP2pUpnpServiceInfoTest, CheckServiceLength, TestSize.Level1)
+{
+    const std::string uuid = "550e8400-e29b-41d4-a716-446655440000";
+    std::vector<std::string> services;
+    services.push_back(std::string(WifiP2pUpnpServiceInfo::MAX_UPNP_SERVICE_LEN, 's'));
+    EXPECT_EQ(WifiP2pUpnpServiceInfo::Check(uuid, "urn:schemas-upnp-org:device:MediaServer:1",
+        services, "svc"), ErrCode::WIFI_OPT_SUCCESS);
+    services.push_back(std::string(WifiP2pUpnpServiceInfo::MAX_UPNP_SERVICE_LEN + 1, 's'));
+    EXPECT_EQ(WifiP2pUpnpServiceInfo::Check(uuid, "urn:schemas-upnp-org:device:MediaServer:1",
+        services, "svc"), ErrCode::WIFI_OPT_INVALID_PARAM);
+}
 }  // namespace Wifi
 }  // namespace OHOS

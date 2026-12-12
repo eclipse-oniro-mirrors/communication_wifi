@@ -15,7 +15,6 @@
 #include "wifi_p2p_upnp_service_request.h"
 #include "wifi_p2p_msg.h"
 #include "wifi_p2p_upnp_service_info.h"
-#include "securec.h"
 #include "wifi_logger.h"
 
 DEFINE_WIFILOG_P2P_LABEL("WifiP2pUpnpServiceRequest");
@@ -25,32 +24,23 @@ WifiP2pUpnpServiceRequest::WifiP2pUpnpServiceRequest()
     : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_UP_NP, std::string(""))
 {}
 
-WifiP2pUpnpServiceRequest::WifiP2pUpnpServiceRequest(std::string query)
-    : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_UP_NP, query)
+WifiP2pUpnpServiceRequest::WifiP2pUpnpServiceRequest(const std::vector<unsigned char> &data)
+    : WifiP2pServiceRequest(P2pServicerProtocolType::SERVICE_TYPE_UP_NP, std::string(data.begin(), data.end()))
 {}
 
-WifiP2pUpnpServiceRequest WifiP2pUpnpServiceRequest::Create()
+std::optional<WifiP2pUpnpServiceRequest> WifiP2pUpnpServiceRequest::Create(const std::string &searchTarget)
 {
-    return WifiP2pUpnpServiceRequest();
-}
-
-WifiP2pUpnpServiceRequest WifiP2pUpnpServiceRequest::Create(std::string searchTarget)
-{
-    std::string query;
-    char version[4] = {'\0'};
     if (searchTarget.empty()) {
-        WIFI_LOGE("failed, search target can't be nullptr, something wrong may happen.");
+        return WifiP2pUpnpServiceRequest();
     }
-    if (snprintf_s(version, sizeof(version), sizeof(version) - 1, "%02x ", WifiP2pUpnpServiceInfo::VERSION_1_0) < 0) {
-        WIFI_LOGE("ifiP2pUpnpServiceRequest::Create snprintf_s failed.");
-        WifiP2pUpnpServiceRequest retErr;
-        return retErr;
+    if (searchTarget.size() > WifiP2pUpnpServiceInfo::MAX_UPNP_SERVICE_LEN) {
+        WIFI_LOGE("Create failed, search target length %{public}zu is invalid.", searchTarget.size());
+        return std::nullopt;
     }
-    query.append(std::string(version));
-    query.append(WifiP2pServiceInfo::Bin2HexStr(searchTarget));
-    WifiP2pUpnpServiceRequest ret(query);
-
-    return ret;
+    std::vector<unsigned char> query;
+    query.push_back(static_cast<unsigned char>(WifiP2pUpnpServiceInfo::VERSION_1_0));
+    query.insert(query.end(), searchTarget.begin(), searchTarget.end());
+    return WifiP2pUpnpServiceRequest(query);
 }
 }  // namespace Wifi
 }  // namespace OHOS

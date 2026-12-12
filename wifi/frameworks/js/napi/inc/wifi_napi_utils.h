@@ -253,11 +253,11 @@ enum class GroupOwnerBandJs {
 };
 
 enum class P2pServiceProtocolTypeJs {
-    ALL = 0,
-    BONJOUR = 1,
-    UP_NP = 2,
-    WS_DISCOVERY = 3,
-    VENDOR_SPECIFIC = 255,
+    SERVICE_TYPE_ALL = 0,
+    SERVICE_TYPE_BONJOUR = 1,
+    SERVICE_TYPE_UP_NP = 2,
+    SERVICE_TYPE_WS_DISCOVERY = 3,
+    SERVICE_TYPE_VENDOR_SPECIFIC = 255,
 };
 
 enum class Phase2MethodJs {

@@ -136,13 +136,16 @@ static napi_value P2pServiceProtocolTypeInit(napi_env env)
 {
     napi_value protocolType = nullptr;
     napi_create_object(env, &protocolType);
-    SetNamedPropertyByInteger(env, protocolType, static_cast<int>(P2pServiceProtocolTypeJs::ALL), "ALL");
-    SetNamedPropertyByInteger(env, protocolType, static_cast<int>(P2pServiceProtocolTypeJs::BONJOUR), "BONJOUR");
-    SetNamedPropertyByInteger(env, protocolType, static_cast<int>(P2pServiceProtocolTypeJs::UP_NP), "UP_NP");
     SetNamedPropertyByInteger(env, protocolType,
-        static_cast<int>(P2pServiceProtocolTypeJs::WS_DISCOVERY), "WS_DISCOVERY");
+        static_cast<int>(P2pServiceProtocolTypeJs::SERVICE_TYPE_ALL), "SERVICE_TYPE_ALL");
     SetNamedPropertyByInteger(env, protocolType,
-        static_cast<int>(P2pServiceProtocolTypeJs::VENDOR_SPECIFIC), "VENDOR_SPECIFIC");
+        static_cast<int>(P2pServiceProtocolTypeJs::SERVICE_TYPE_BONJOUR), "SERVICE_TYPE_BONJOUR");
+    SetNamedPropertyByInteger(env, protocolType,
+        static_cast<int>(P2pServiceProtocolTypeJs::SERVICE_TYPE_UP_NP), "SERVICE_TYPE_UP_NP");
+    SetNamedPropertyByInteger(env, protocolType,
+        static_cast<int>(P2pServiceProtocolTypeJs::SERVICE_TYPE_WS_DISCOVERY), "SERVICE_TYPE_WS_DISCOVERY");
+    SetNamedPropertyByInteger(env, protocolType,
+        static_cast<int>(P2pServiceProtocolTypeJs::SERVICE_TYPE_VENDOR_SPECIFIC), "SERVICE_TYPE_VENDOR_SPECIFIC");
     return protocolType;
 }
 

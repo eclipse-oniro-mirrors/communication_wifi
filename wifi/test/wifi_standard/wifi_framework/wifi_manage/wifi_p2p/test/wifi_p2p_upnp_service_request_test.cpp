@@ -15,6 +15,7 @@
 #include <gtest/gtest.h>
 
 #include "wifi_p2p_upnp_service_request.h"
+#include "wifi_p2p_upnp_service_info.h"
 
 using ::testing::ext::TestSize;
 
@@ -35,9 +36,8 @@ public:
 public:
     void WarpCreate()
     {
-        WifiP2pUpnpServiceRequest::Create();
+        WifiP2pUpnpServiceRequest::Create("");
         WifiP2pUpnpServiceRequest::Create("searchTarget");
-        WifiP2pUpnpServiceRequest::Create(std::string(""));
     }
 };
 
@@ -45,6 +45,34 @@ HWTEST_F(WifiP2pUpnpServiceRequestTest, Create, TestSize.Level1)
 {
     WarpCreate();
     EXPECT_FALSE(g_errLog.find("processWiTasDecisiveMessage")!=std::string::npos);
+}
+
+HWTEST_F(WifiP2pUpnpServiceRequestTest, CreateMatchAll, TestSize.Level1)
+{
+    auto request = WifiP2pUpnpServiceRequest::Create("");
+    ASSERT_TRUE(request.has_value());
+    EXPECT_EQ(request->GetProtocolType(), P2pServicerProtocolType::SERVICE_TYPE_UP_NP);
+    EXPECT_TRUE(request->GetQuery().empty());
+}
+
+HWTEST_F(WifiP2pUpnpServiceRequestTest, CreateQueryBytes, TestSize.Level1)
+{
+    auto request = WifiP2pUpnpServiceRequest::Create("ssdp:all");
+    ASSERT_TRUE(request.has_value());
+    const std::vector<unsigned char> &query = request->GetQuery();
+    ASSERT_EQ(query.size(), std::string("ssdp:all").size() + 1);
+    EXPECT_EQ(query.front(), static_cast<unsigned char>(WifiP2pUpnpServiceInfo::VERSION_1_0));
+    EXPECT_EQ(std::string(query.begin() + 1, query.end()), "ssdp:all");
+}
+
+HWTEST_F(WifiP2pUpnpServiceRequestTest, CreateServiceTypeLength, TestSize.Level1)
+{
+    std::string withinLimit(WifiP2pUpnpServiceInfo::MAX_UPNP_SERVICE_LEN, 's');
+    std::string overLimit(WifiP2pUpnpServiceInfo::MAX_UPNP_SERVICE_LEN + 1, 's');
+    EXPECT_TRUE(WifiP2pUpnpServiceRequest::Create(withinLimit).has_value());
+    EXPECT_FALSE(WifiP2pUpnpServiceRequest::Create(overLimit).has_value());
+    std::string deviceTypeOver255(WifiP2pUpnpServiceInfo::MAX_UPNP_DEVICE_LEN + 1, 'd');
+    EXPECT_TRUE(WifiP2pUpnpServiceRequest::Create(deviceTypeOver255).has_value());
 }
 }  // namespace Wifi
 }  // namespace OHOS

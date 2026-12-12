@@ -100,6 +100,15 @@ HWTEST_F(WifiP2pServiceTest, DeleteLocalP2pService, TestSize.Level1)
     EXPECT_EQ(pWifiP2pService->DeleteLocalP2pService(srvInfo), ErrCode::WIFI_OPT_SUCCESS);
 }
 
+HWTEST_F(WifiP2pServiceTest, DeleteLocalP2pServiceQueryTooLong, TestSize.Level1)
+{
+    WifiP2pServiceInfo srvInfo;
+    srvInfo.SetQueryList({std::string(WifiP2pServiceInfo::MAX_QUERY_LEN, 'q')});
+    EXPECT_EQ(pWifiP2pService->DeleteLocalP2pService(srvInfo), ErrCode::WIFI_OPT_SUCCESS);
+    srvInfo.SetQueryList({std::string(WifiP2pServiceInfo::MAX_QUERY_LEN + 1, 'q')});
+    EXPECT_EQ(pWifiP2pService->DeleteLocalP2pService(srvInfo), ErrCode::WIFI_OPT_INVALID_PARAM);
+}
+
 HWTEST_F(WifiP2pServiceTest, AddDnsSdLocalP2pServiceSuccess, TestSize.Level1)
 {
     std::map<std::string, std::string> txtMap;
@@ -130,6 +139,23 @@ HWTEST_F(WifiP2pServiceTest, AddUpnpLocalP2pServiceInvalidParam, TestSize.Level1
     std::vector<std::string> services;
     EXPECT_EQ(pWifiP2pService->AddUpnpLocalP2pService("bad-uuid", "device", services, "svc"),
         ErrCode::WIFI_OPT_INVALID_PARAM);
+}
+
+HWTEST_F(WifiP2pServiceTest, AddDnsSdServiceRequest, TestSize.Level1)
+{
+    EXPECT_EQ(pWifiP2pService->AddDnsSdServiceRequest("", ""), ErrCode::WIFI_OPT_SUCCESS);
+    EXPECT_EQ(pWifiP2pService->AddDnsSdServiceRequest("", "_ipp._tcp"), ErrCode::WIFI_OPT_SUCCESS);
+    EXPECT_EQ(pWifiP2pService->AddDnsSdServiceRequest("printer", "_ipp._tcp"), ErrCode::WIFI_OPT_SUCCESS);
+    EXPECT_EQ(pWifiP2pService->AddDnsSdServiceRequest("printer", ""), ErrCode::WIFI_OPT_INVALID_PARAM);
+}
+
+HWTEST_F(WifiP2pServiceTest, AddUpnpServiceRequestLength, TestSize.Level1)
+{
+    std::string withinLimit(WifiP2pUpnpServiceInfo::MAX_UPNP_SERVICE_LEN, 's');
+    std::string overLimit(WifiP2pUpnpServiceInfo::MAX_UPNP_SERVICE_LEN + 1, 's');
+    EXPECT_EQ(pWifiP2pService->AddUpnpServiceRequest(""), ErrCode::WIFI_OPT_SUCCESS);
+    EXPECT_EQ(pWifiP2pService->AddUpnpServiceRequest(withinLimit), ErrCode::WIFI_OPT_SUCCESS);
+    EXPECT_EQ(pWifiP2pService->AddUpnpServiceRequest(overLimit), ErrCode::WIFI_OPT_INVALID_PARAM);
 }
 
 HWTEST_F(WifiP2pServiceTest, QueryLocalP2pServices, TestSize.Level1)

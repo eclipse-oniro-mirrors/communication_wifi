@@ -117,6 +117,13 @@ ErrCode WifiP2pService::PutLocalP2pService(const WifiP2pServiceInfo &srvInfo)
 ErrCode WifiP2pService::DeleteLocalP2pService(const WifiP2pServiceInfo &srvInfo)
 {
     WIFI_LOGI("DeleteLocalP2pService");
+    const std::vector<std::string> &queryList = srvInfo.GetQueryList();
+    for (auto it = queryList.begin(); it != queryList.end(); ++it) {
+        if (it->size() > WifiP2pServiceInfo::MAX_QUERY_LEN) {
+            WIFI_LOGE("DeleteLocalP2pService invalid param, queryLen=%{public}zu", it->size());
+            return ErrCode::WIFI_OPT_INVALID_PARAM;
+        }
+    }
     const std::any info = srvInfo;
     p2pStateMachine.SendMessage(static_cast<int>(P2P_STATE_MACHINE_CMD::CMD_DEL_LOCAL_SERVICE), info);
     return ErrCode::WIFI_OPT_SUCCESS;
@@ -184,27 +191,25 @@ ErrCode WifiP2pService::ClearP2pServiceRequests()
 ErrCode WifiP2pService::AddDnsSdServiceRequest(const std::string &instanceName, const std::string &serviceType)
 {
     WIFI_LOGI("AddDnsSdServiceRequest");
-    WifiP2pServiceRequest request;
-    if (instanceName.empty() && serviceType.empty()) {
-        request = WifiP2pDnsSdServiceRequest::Create();
-    } else if (instanceName.empty()) {
-        request = WifiP2pDnsSdServiceRequest::Create(serviceType);
-    } else {
-        request = WifiP2pDnsSdServiceRequest::Create(instanceName, serviceType);
+    std::optional<WifiP2pDnsSdServiceRequest> request =
+        WifiP2pDnsSdServiceRequest::Create(instanceName, serviceType);
+    if (!request.has_value()) {
+        WIFI_LOGE("AddDnsSdServiceRequest invalid param, instanceNameLen=%{public}zu serviceTypeLen=%{public}zu",
+            instanceName.size(), serviceType.size());
+        return WIFI_OPT_INVALID_PARAM;
     }
-    return AddP2pServiceRequest(request);
+    return AddP2pServiceRequest(*request);
 }
 
 ErrCode WifiP2pService::AddUpnpServiceRequest(const std::string &searchTarget)
 {
     WIFI_LOGI("AddUpnpServiceRequest");
-    WifiP2pServiceRequest request;
-    if (searchTarget.empty()) {
-        request = WifiP2pUpnpServiceRequest::Create();
-    } else {
-        request = WifiP2pUpnpServiceRequest::Create(searchTarget);
+    std::optional<WifiP2pUpnpServiceRequest> request = WifiP2pUpnpServiceRequest::Create(searchTarget);
+    if (!request.has_value()) {
+        WIFI_LOGE("AddUpnpServiceRequest invalid param, searchTargetLen=%{public}zu", searchTarget.size());
+        return WIFI_OPT_INVALID_PARAM;
     }
-    return AddP2pServiceRequest(request);
+    return AddP2pServiceRequest(*request);
 }
 
 ErrCode WifiP2pService::StartP2pListen(int period, int interval)
