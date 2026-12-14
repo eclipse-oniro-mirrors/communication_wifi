@@ -274,6 +274,10 @@ void AppStateObserver::OnAppStopped(const AppExecFwk::AppStateData &appStateData
         return;
     }
     WifiProtectManager::GetInstance().OnAppDied(appStateData.bundleName);
+    IEnhanceService *pEnhanceService = WifiServiceManager::GetInstance().GetEnhanceServiceInst();
+    if (pEnhanceService != nullptr) {
+        pEnhanceService->OnAppDied(appStateData.bundleName);
+    }
     return;
 }
 

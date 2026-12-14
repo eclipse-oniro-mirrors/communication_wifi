@@ -244,6 +244,7 @@ public:
 private:
     bool Init();
     ErrCode CheckCanEnableWifi(void);
+    ErrCode CheckCanEnableSemiWifi(void);
     ErrCode CheckCanAddDeviceConfig(const bool isCandidate);
     ErrCode AddCandidateDeviceConfig(IStaService *pService, WifiDeviceConfig &updateConfig, int &result);
     bool IsStaServiceRunning();

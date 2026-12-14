@@ -53,6 +53,7 @@ public:
     void SetSatelliteStartState(bool state);
     bool IsSatelliteStateStart();
 #endif
+    bool IsDpaSwitchingInClone();
     void StartWifiToggledTimer();
     void StopWifiToggledTimer();
     void OnWifiToggledTimeOut();

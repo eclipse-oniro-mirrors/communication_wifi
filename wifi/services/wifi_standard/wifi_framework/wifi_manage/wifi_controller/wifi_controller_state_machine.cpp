@@ -960,8 +960,16 @@ void WifiControllerMachine::EnableState::HandleStaStartFailure(int id)
         // The maximum retry limit for wearable products is 5 times.
         wifiOpenRetryMax = WIFI_WATCH_OPEN_RETRY_MAX_COUNT;
     }
-    if (pWifiControllerMachine->ShouldEnableWifi(id) && mWifiStartFailCount < wifiOpenRetryMax) {
+    if (!pWifiControllerMachine->ShouldEnableWifi(id)) {
+        return;
+    }
+    if (mWifiStartFailCount < wifiOpenRetryMax) {
         pWifiControllerMachine->StartTimer(CMD_OPEN_WIFI_RETRY, WIFI_OPEN_RETRY_TIMEOUT);
+    } else {
+        IEnhanceService *pEnhanceService = WifiServiceManager::GetInstance().GetEnhanceServiceInst();
+        if (pEnhanceService != nullptr && pEnhanceService->IsDpaSwitchAllowed()) {
+            pEnhanceService->NotifyDpaSwitch(DpaSwitchDir::D_TO_A, true);
+        }
     }
 }
 

@@ -454,5 +454,14 @@ void WifiTogglerManager::RetryOpenP2p(void) const
     }
 }
 #endif
+
+bool WifiTogglerManager::IsDpaSwitchingInClone()
+{
+    IEnhanceService *pEnhanceService = WifiServiceManager::GetInstance().GetEnhanceServiceInst();
+    if (pEnhanceService == nullptr) {
+        return false;
+    }
+    return pEnhanceService->IsDpaSwitchingInClone();
+}
 }  // namespace Wifi
 }  // namespace OHOS
