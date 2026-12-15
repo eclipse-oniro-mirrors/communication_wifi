@@ -1834,7 +1834,7 @@ void WifiProStateMachine::WifiNoNetState::HandleWifiNoInternet(const InternalMes
     }
 
     WIFI_LOGI("NoNetSwitch step 3: try wifi2wifi.");
-    hEnhanceWriteWifiAccessIntFailedHiSysEvent(static_cast<int>(EventAccessInternetFailReason::WIFI_PRO),
+    EnhanceWriteWifiAccessIntFailedHiSysEvent(static_cast<int>(EventAccessInternetFailReason::WIFI_PRO),
         NetworkFailReason::NO_INTERNET_WIFI_TO_WIFI, 0, "");
     if (!pWifiProStateMachine_->TryWifi2Wifi(pWifiProStateMachine_->networkSelectionResult_)) {
         WIFI_LOGI("NoNetSwitch step X: TryWifi2Wifi Failed.");
