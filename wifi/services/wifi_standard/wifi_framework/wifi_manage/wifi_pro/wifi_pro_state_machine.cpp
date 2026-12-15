@@ -33,6 +33,8 @@
 #include "ip_qos_monitor.h"
 #include "wifi_global_func.h"
 #include "wifi_pro_chr.h"
+#include "wifi_chr_adapter.h"
+#include "sta_define.h"
 #include "wifi_channel_helper.h"
 #include "ienhance_service.h"
 #include "wifi_enhance_defs.h"
@@ -1832,6 +1834,8 @@ void WifiProStateMachine::WifiNoNetState::HandleWifiNoInternet(const InternalMes
     }
 
     WIFI_LOGI("NoNetSwitch step 3: try wifi2wifi.");
+    wifi/services/wifi_standard/wifi_framework/wifi_manage/wifi_sta/sta_define.hEnhanceWriteWifiAccessIntFailedHiSysEvent(static_cast<int>(EventAccessInternetFailReason::WIFI_PRO),
+        NetworkFailReason::NO_INTERNET_WIFI_TO_WIFI, 0, "");
     if (!pWifiProStateMachine_->TryWifi2Wifi(pWifiProStateMachine_->networkSelectionResult_)) {
         WIFI_LOGI("NoNetSwitch step X: TryWifi2Wifi Failed.");
         pWifiProStateMachine_->Wifi2WifiFinish();
