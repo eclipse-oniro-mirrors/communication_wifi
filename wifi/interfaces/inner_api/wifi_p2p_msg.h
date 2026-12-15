@@ -544,7 +544,7 @@ protected:
 
 class WifiP2pServiceInfo {
 public:
-    static constexpr size_t MAX_QUERY_LEN = 1024;
+    static constexpr size_t MAX_P2P_SERVICE_QUERY_LEN = 1024;
 
     WifiP2pServiceInfo()
         : mDeviceAddress("00:00:00:00:00:00"), mProtocolType(P2pServicerProtocolType::SERVICE_TYPE_VENDOR_SPECIFIC)
