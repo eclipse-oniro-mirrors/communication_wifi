@@ -4531,6 +4531,370 @@ HWTEST_F(InsecureNetworkInterceptionTest, StartConnectToNetwork_Wpa2, TestSize.L
 }
 #endif
 
+
+/* ---------------- Roam transient fault silent reconnect ---------------- */
+
+HWTEST_F(StaStateMachineTest, TryRoamSilentReconnect_EmptyBssid_ReturnsFalseAndConsumesRecordedBssid, TestSize.Level1)
+{
+    /* 非法bssid应拒绝静默重连，且无论成败都先消费已记录的漫游bssid */
+    pStaStateMachine->linkedInfo.networkId = 0;
+    pStaStateMachine->roamArpDhcpReconnectBssid_ = "11:22:33:44:55:66";
+    EXPECT_FALSE(pStaStateMachine->TryRoamSilentReconnect(""));
+    EXPECT_TRUE(pStaStateMachine->roamArpDhcpReconnectBssid_.empty());
+    EXPECT_NE(pStaStateMachine->reconnType_, RECONNECT_TYPE_ROAM_DHCP);
+}
+
+HWTEST_F(StaStateMachineTest, TryRoamSilentReconnect_AnyBssid_ReturnsFalse, TestSize.Level1)
+{
+    /* bssid为"any"表示未指定目标AP，应拒绝静默重连 */
+    pStaStateMachine->linkedInfo.networkId = 0;
+    pStaStateMachine->roamArpDhcpReconnectBssid_ = "11:22:33:44:55:66";
+    EXPECT_FALSE(pStaStateMachine->TryRoamSilentReconnect(WPA_BSSID_ANY));
+    EXPECT_TRUE(pStaStateMachine->roamArpDhcpReconnectBssid_.empty());
+}
+
+HWTEST_F(StaStateMachineTest, TryRoamSilentReconnect_InvalidNetworkId_ReturnsFalse, TestSize.Level1)
+{
+    /* networkId无效（InitWifiLinkedInfo默认INVALID_NETWORK_ID）时应拒绝静默重连 */
+    pStaStateMachine->roamArpDhcpReconnectBssid_ = "11:22:33:44:55:66";
+    EXPECT_FALSE(pStaStateMachine->TryRoamSilentReconnect("11:22:33:44:55:66"));
+    EXPECT_TRUE(pStaStateMachine->roamArpDhcpReconnectBssid_.empty());
+}
+
+HWTEST_F(StaStateMachineTest, TryRoamSilentReconnect_ConnectFail_ReturnsFalse, TestSize.Level1)
+{
+    /* 拿不到网络配置时应回退正常断连流程，且不置漫游DHCP重连类型 */
+    pStaStateMachine->linkedInfo.networkId = 0;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(_, _, _)).WillRepeatedly(Return(1));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetScanInfoList(_)).Times(AtLeast(0));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), SetWifiState(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    EXPECT_FALSE(pStaStateMachine->TryRoamSilentReconnect("11:22:33:44:55:66"));
+    EXPECT_NE(pStaStateMachine->reconnType_, RECONNECT_TYPE_ROAM_DHCP);
+}
+
+HWTEST_F(StaStateMachineTest, TryRoamSilentReconnect_Success_SetsRoamDhcpReconnType, TestSize.Level1)
+{
+    /* 静默重连成功后应置RECONNECT_TYPE_ROAM_DHCP并切入重连屏蔽态 */
+    pStaStateMachine->linkedInfo.networkId = 0;
+    WifiDeviceConfig successConfig;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(_, _, _))
+        .WillRepeatedly(DoAll(SetArgReferee<1>(successConfig), Return(0)));
+    EXPECT_CALL(WifiSettings::GetInstance(), SyncDeviceConfig()).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetScanInfoList(_)).Times(AtLeast(0));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), SetWifiState(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    EXPECT_TRUE(pStaStateMachine->TryRoamSilentReconnect("11:22:33:44:55:66"));
+    EXPECT_EQ(pStaStateMachine->reconnType_, RECONNECT_TYPE_ROAM_DHCP);
+}
+
+HWTEST_F(StaStateMachineTest, ApLinkedState_DealWpaLinkFailEventInApLinked_NullMsg_NoNotify, TestSize.Level1)
+{
+    /* 空消息直接返回，不上送断连原因 */
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    pStaStateMachine->pApLinkedState->DealWpaLinkFailEventInApLinked(nullptr);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 0);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, ApLinkedState_DealWpaLinkFailEventInApLinked_NotRoaming_NoNotify, TestSize.Level1)
+{
+    /* 非漫游中的链路失败不触发漫游失败原因上送 */
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    pStaStateMachine->isCurrentRoaming_ = false;
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    msg->SetMessageObj(std::string("11:22:33:44:55:66"));
+    msg->SetMessageName(WIFI_SVR_CMD_STA_WPA_EAP_AUTH_FAIL_EVENT);
+    pStaStateMachine->pApLinkedState->DealWpaLinkFailEventInApLinked(msg);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 0);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, ApLinkedState_DealWpaLinkFailEventInApLinked_RoamReconnectFail_EapAuthFailNotify,
+    TestSize.Level1)
+{
+    /* 漫游中EAP认证失败且静默重连失败时，上送ROAMING_FAIL+PASSWD_WRONG */
+    pStaStateMachine->linkedInfo.networkId = 0;
+    pStaStateMachine->isCurrentRoaming_ = true;
+    pStaStateMachine->targetRoamBssid = "11:22:33:44:55:66";
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(_, _, _)).WillRepeatedly(Return(1));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetScanInfoList(_)).Times(AtLeast(0));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), SetWifiState(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    msg->SetMessageObj(std::string("11:22:33:44:55:66"));
+    msg->SetMessageName(WIFI_SVR_CMD_STA_WPA_EAP_AUTH_FAIL_EVENT);
+    pStaStateMachine->pApLinkedState->DealWpaLinkFailEventInApLinked(msg);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 1);
+    EXPECT_EQ(enhanceService.lastWifiDisconnectReason, WifiDisconnectReason::DISCONNECT_BY_ROAMING_FAIL);
+    EXPECT_EQ(enhanceService.lastWifiDisconnectSubReason, RoamingResultType::TYPE_ROAMING_PASSWD_WRONG);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, ApLinkedState_DealWpaLinkFailEventInApLinked_RoamReconnectSuccess_NoNotify,
+    TestSize.Level1)
+{
+    /* 漫游中链路失败但静默重连成功时，无需上送断连原因 */
+    pStaStateMachine->linkedInfo.networkId = 0;
+    pStaStateMachine->isCurrentRoaming_ = true;
+    pStaStateMachine->targetRoamBssid = "11:22:33:44:55:66";
+    WifiDeviceConfig successConfig;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(_, _, _))
+        .WillRepeatedly(DoAll(SetArgReferee<1>(successConfig), Return(0)));
+    EXPECT_CALL(WifiSettings::GetInstance(), SyncDeviceConfig()).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetScanInfoList(_)).Times(AtLeast(0));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), SetWifiState(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    msg->SetMessageObj(std::string("11:22:33:44:55:66"));
+    msg->SetMessageName(WIFI_SVR_CMD_STA_WPA_EAP_AUTH_FAIL_EVENT);
+    pStaStateMachine->pApLinkedState->DealWpaLinkFailEventInApLinked(msg);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 0);
+    EXPECT_EQ(pStaStateMachine->reconnType_, RECONNECT_TYPE_ROAM_DHCP);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, ApLinkedState_DealWpaLinkFailEventInApLinked_RoamOtherFailEventsNotify,
+    TestSize.Level1)
+{
+    /* FULL_CONNECT上送TYPE_ROAMING_FULL_CONNECT，ASSOC_REJECT/AUTH_TIMEOUT上送TYPE_ROAMING_ASSOC_REJECT */
+    pStaStateMachine->linkedInfo.networkId = 0;
+    pStaStateMachine->isCurrentRoaming_ = true;
+    pStaStateMachine->targetRoamBssid = "11:22:33:44:55:66";
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(_, _, _)).WillRepeatedly(Return(1));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetScanInfoList(_)).Times(AtLeast(0));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), SetWifiState(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    const int failMsgNames[] = {
+        WIFI_SVR_CMD_STA_WPA_FULL_CONNECT_EVENT,
+        WIFI_SVR_CMD_STA_WPA_ASSOC_REJECT_EVENT,
+        WIFI_SVR_CMD_STA_WPA_AUTH_TIMEOUT_EVENT,
+    };
+    const int expectSubReasons[] = {
+        RoamingResultType::TYPE_ROAMING_FULL_CONNECT,
+        RoamingResultType::TYPE_ROAMING_ASSOC_REJECT,
+        RoamingResultType::TYPE_ROAMING_ASSOC_REJECT,
+    };
+    for (size_t i = 0; i < sizeof(failMsgNames) / sizeof(failMsgNames[0]); ++i) {
+        InternalMessagePtr msg = std::make_shared<InternalMessage>();
+        msg->SetMessageObj(std::string("11:22:33:44:55:66"));
+        msg->SetMessageName(failMsgNames[i]);
+        pStaStateMachine->pApLinkedState->DealWpaLinkFailEventInApLinked(msg);
+        EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, static_cast<int>(i) + 1);
+        EXPECT_EQ(enhanceService.lastWifiDisconnectReason, WifiDisconnectReason::DISCONNECT_BY_ROAMING_FAIL);
+        EXPECT_EQ(enhanceService.lastWifiDisconnectSubReason, expectSubReasons[i]);
+    }
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, ApLinkedState_HandleExtMsg_WpaLinkFailEvent_Executed, TestSize.Level1)
+{
+    /* WPA链路失败类扩展消息应由ApLinkedState消费（EXECUTED） */
+    pStaStateMachine->isCurrentRoaming_ = false;
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    msg->SetMessageObj(std::string("11:22:33:44:55:66"));
+    msg->SetMessageName(WIFI_SVR_CMD_STA_WPA_EAP_AUTH_FAIL_EVENT);
+    EXPECT_TRUE(pStaStateMachine->pApLinkedState->HandleExtMsg(msg));
+}
+
+HWTEST_F(StaStateMachineTest, ApLinkedState_HandleExtMsg_UnknownMsg_NotExecuted, TestSize.Level1)
+{
+    /* 未识别的扩展消息应返回NOT_EXECUTED交由默认消息处理 */
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    msg->SetMessageName(0xFFFF);
+    EXPECT_FALSE(pStaStateMachine->pApLinkedState->HandleExtMsg(msg));
+}
+
+HWTEST_F(StaStateMachineTest, ApLinkingState_DealWpaLinkFailEvent_EapAuthFail, TestSize.Level1)
+{
+    /* 连接态下的EAP认证失败应走密码错误失败处理分支并迁移回游离态 */
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), SaveLinkedInfo(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(_, _, _))
+        .WillOnce(Return(1))
+        .WillRepeatedly(Return(0));
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    std::string bssid = "wifitest";
+    msg->SetMessageObj(bssid);
+    msg->SetMessageName(WIFI_SVR_CMD_STA_WPA_EAP_AUTH_FAIL_EVENT);
+    pStaStateMachine->pApLinkingState->DealWpaLinkFailEvent(msg);
+    pStaStateMachine->pApLinkingState->DealWpaLinkFailEvent(nullptr);
+    EXPECT_TRUE(true);
+}
+
+HWTEST_F(StaStateMachineTest, GetIpState_DealGetDhcpIpv4Timeout_NullMsg_NoNotify, TestSize.Level1)
+{
+    /* 空消息直接返回，不拉黑、不上送断连原因 */
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    pStaStateMachine->pGetIpState->DealGetDhcpIpv4Timeout(nullptr);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 0);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, GetIpState_DealGetDhcpIpv4Timeout_NoRoamBssid_NotifyDhcpFail, TestSize.Level1)
+{
+    /* 非漫游场景DHCP超时：上送DISCONNECT_BY_DHCP_FAIL+TYPE_GET_IP_TIMEOUT并主动断连 */
+    pStaStateMachine->targetNetworkId_ = 0;
+    pStaStateMachine->roamArpDhcpReconnectBssid_ = "";
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    msg->SetMessageName(CMD_START_GET_DHCP_IP_TIMEOUT);
+    pStaStateMachine->pGetIpState->DealGetDhcpIpv4Timeout(msg);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 1);
+    EXPECT_EQ(enhanceService.lastWifiDisconnectReason, WifiDisconnectReason::DISCONNECT_BY_DHCP_FAIL);
+    EXPECT_EQ(enhanceService.lastWifiDisconnectSubReason, DhcpFailType::TYPE_GET_IP_TIMEOUT);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, GetIpState_DealGetDhcpIpv4Timeout_RoamReconnectSuccess_NoNotify, TestSize.Level1)
+{
+    /* 漫游后ARP校验失败的DHCP超时应优先静默重连，成功则延迟上送 */
+    pStaStateMachine->linkedInfo.networkId = 0;
+    pStaStateMachine->targetNetworkId_ = 0;
+    pStaStateMachine->roamArpDhcpReconnectBssid_ = "11:22:33:44:55:66";
+    WifiDeviceConfig successConfig;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(_, _, _))
+        .WillRepeatedly(DoAll(SetArgReferee<1>(successConfig), Return(0)));
+    EXPECT_CALL(WifiSettings::GetInstance(), SyncDeviceConfig()).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetScanInfoList(_)).Times(AtLeast(0));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), SetWifiState(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    msg->SetMessageName(CMD_START_GET_DHCP_IP_TIMEOUT);
+    pStaStateMachine->pGetIpState->DealGetDhcpIpv4Timeout(msg);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 0);
+    EXPECT_EQ(pStaStateMachine->reconnType_, RECONNECT_TYPE_ROAM_DHCP);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, GetIpState_DealGetDhcpIpv4Timeout_RoamReconnectFail_NotifyDhcpFail, TestSize.Level1)
+{
+    /* 漫游后DHCP超时但静默重连失败：回退上送DHCP失败原因并主动断连 */
+    pStaStateMachine->linkedInfo.networkId = 0;
+    pStaStateMachine->targetNetworkId_ = 0;
+    pStaStateMachine->roamArpDhcpReconnectBssid_ = "11:22:33:44:55:66";
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(_, _, _)).WillRepeatedly(Return(1));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetScanInfoList(_)).Times(AtLeast(0));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), SetWifiState(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    msg->SetMessageName(CMD_START_GET_DHCP_IP_TIMEOUT);
+    pStaStateMachine->pGetIpState->DealGetDhcpIpv4Timeout(msg);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 1);
+    EXPECT_EQ(enhanceService.lastWifiDisconnectReason, WifiDisconnectReason::DISCONNECT_BY_DHCP_FAIL);
+    EXPECT_EQ(enhanceService.lastWifiDisconnectSubReason, DhcpFailType::TYPE_GET_IP_TIMEOUT);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, ApRoamingState_DealApRoamingStateTimeout_NullMsg_NoNotify, TestSize.Level1)
+{
+    /* 空消息直接返回，不上送断连原因 */
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    pStaStateMachine->pApRoamingState->DealApRoamingStateTimeout(nullptr);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 0);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, ApRoamingState_DealApRoamingStateTimeout_ReconnectSuccess_NoNotify, TestSize.Level1)
+{
+    /* 漫游超时前先尝试静默重连，成功则无需上送漫游失败 */
+    pStaStateMachine->linkedInfo.networkId = 0;
+    pStaStateMachine->targetRoamBssid = "11:22:33:44:55:66";
+    WifiDeviceConfig successConfig;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(_, _, _))
+        .WillRepeatedly(DoAll(SetArgReferee<1>(successConfig), Return(0)));
+    EXPECT_CALL(WifiSettings::GetInstance(), SyncDeviceConfig()).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetScanInfoList(_)).Times(AtLeast(0));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), SetWifiState(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    msg->SetMessageName(CMD_AP_ROAMING_TIMEOUT_CHECK);
+    pStaStateMachine->pApRoamingState->DealApRoamingStateTimeout(msg);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 0);
+    EXPECT_EQ(pStaStateMachine->reconnType_, RECONNECT_TYPE_ROAM_DHCP);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, ApRoamingState_DealApRoamingStateTimeout_ReconnectFail_NotifyRoamingTimeout,
+    TestSize.Level1)
+{
+    /* 漫游超时且静默重连失败：上送ROAMING_FAIL+TYPE_ROAMING_TIMEOUT并断连 */
+    pStaStateMachine->linkedInfo.networkId = 0;
+    pStaStateMachine->targetRoamBssid = "11:22:33:44:55:66";
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(_, _, _)).WillRepeatedly(Return(1));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetScanInfoList(_)).Times(AtLeast(0));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), SetWifiState(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    InternalMessagePtr msg = std::make_shared<InternalMessage>();
+    msg->SetMessageName(CMD_AP_ROAMING_TIMEOUT_CHECK);
+    pStaStateMachine->pApRoamingState->DealApRoamingStateTimeout(msg);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 1);
+    EXPECT_EQ(enhanceService.lastWifiDisconnectReason, WifiDisconnectReason::DISCONNECT_BY_ROAMING_FAIL);
+    EXPECT_EQ(enhanceService.lastWifiDisconnectSubReason, RoamingResultType::TYPE_ROAMING_TIMEOUT);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, ApReconnectState_HandleReconnTimeout_RoamDhcpNotifiesDeferredReason, TestSize.Level1)
+{
+    /* ROAM_DHCP类型重连超时应补报延迟的漫游断连原因 */
+    pStaStateMachine->reconnType_ = RECONNECT_TYPE_ROAM_DHCP;
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    bool ret = false;
+    pStaStateMachine->pApReConnectState->HandleReconnTimeout(ret);
+    EXPECT_EQ(ret, true);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 1);
+    EXPECT_EQ(enhanceService.lastWifiDisconnectReason, WifiDisconnectReason::DISCONNECT_BY_ROAMING_FAIL);
+    EXPECT_EQ(enhanceService.lastWifiDisconnectSubReason, RoamingResultType::TYPE_ROAMING_TIMEOUT);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
+HWTEST_F(StaStateMachineTest, ApReconnectState_HandleReconnTimeout_UnknownReconnType_NoReasonNotify, TestSize.Level1)
+{
+    /* 非ROAM_DHCP类型重连超时不触发漫游断连原因上送 */
+    pStaStateMachine->reconnType_ = RECONNECT_TYPE_UNKNOWN;
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetStaIfaceName(_)).WillRepeatedly(Return("wlan0"));
+    MockEnhanceService enhanceService;
+    pStaStateMachine->enhanceService_ = &enhanceService;
+    bool ret = false;
+    pStaStateMachine->pApReConnectState->HandleReconnTimeout(ret);
+    EXPECT_EQ(ret, true);
+    EXPECT_EQ(enhanceService.wifiDisconnectReasonCallCount, 0);
+    pStaStateMachine->enhanceService_ = nullptr;
+}
+
 #ifdef FEATURE_WIFI_MDM_RESTRICTED_SUPPORT
 HWTEST_F(StaStateMachineTest, BuildMdmEventContentFieldsTest, TestSize.Level1)
 {

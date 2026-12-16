@@ -37,6 +37,7 @@ struct WifiEventCallback {
     std::function<void(const AssocRejectInfo &)> onWpaConnectionReject;
     std::function<void(const std::string &)> onEventStaNotify;
     std::function<void(int, const std::string &)> onReportDisConnectReason;
+    std::function<void(const std::string &)> onWpaEapAuthFail;
 };
 
 enum class WpaEventCallback {

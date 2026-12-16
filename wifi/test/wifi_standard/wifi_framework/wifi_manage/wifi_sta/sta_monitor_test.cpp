@@ -433,6 +433,19 @@ HWTEST_F(StaMonitorTest, OnWpaSsidWrongKeyCallBackFail, TestSize.Level1)
     EXPECT_FALSE(g_errLog.find("callback")!=std::string::npos);
 }
 
+HWTEST_F(StaMonitorTest, OnWpaEapAuthFailCallBackSuccess, TestSize.Level1)
+{
+    pStaMonitor->OnWpaEapAuthFailCallBack("01:23:45:67:89:AB");
+    EXPECT_FALSE(g_errLog.find("callback") != std::string::npos);
+}
+
+HWTEST_F(StaMonitorTest, OnWpaEapAuthFailCallBackNullStateMachine, TestSize.Level1)
+{
+    pStaMonitor->pStaStateMachine = nullptr;
+    pStaMonitor->OnWpaEapAuthFailCallBack("01:23:45:67:89:AB");
+    EXPECT_TRUE(g_errLog.find("The statemachine pointer is null") != std::string::npos);
+}
+
 HWTEST_F(StaMonitorTest, OnWpsPbcOverlapCallBackSuccess, TestSize.Level1)
 {
     OnWpsPbcOverlapCallBackSuccess();

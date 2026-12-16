@@ -15,6 +15,9 @@
 #include <cstdio>
 #include <gtest/gtest.h>
 #include "wifi_hdi_wpa_callback.h"
+#include "wifi_sta_hal_interface.h"
+#include "wifi_config_center.h"
+#include "wifi_scan_msg.h"
 #include "wifi_log.h"
 
 using ::testing::ext::TestSize;
@@ -540,6 +543,177 @@ HWTEST_F(WifiHdiWpaCallbackTest, OnNativeProcessDeathTest, TestSize.Level1)
     int status = 0;
     OnNativeProcessDeath(status);
     EXPECT_FALSE(g_errLog.find("processWiTasDecisiveMessage")!=std::string::npos);
+}
+
+namespace {
+constexpr int TEST_EAP_AUTH_FAIL_REASON_CODE = 23;
+constexpr int TEST_EAP_BSSID_LEN = 6;
+const uint8_t TEST_EAP_BSSID[TEST_EAP_BSSID_LEN] = {0x00, 0x11, 0x22, 0x33, 0x44, 0x55};
+const std::string TEST_EAP_BSSID_STR = "00:11:22:33:44:55";
+
+void SaveEapScanInfoList(const std::vector<WifiScanInfo> &scanInfoList)
+{
+    WifiConfigCenter::GetInstance().GetWifiScanConfig()->SaveScanInfoList(scanInfoList);
+}
+
+void ResetStaEapCallback()
+{
+    WifiStaHalInterface::GetInstance().mStaCallback[0].onWpaEapAuthFail = nullptr;
+    SaveEapScanInfoList(std::vector<WifiScanInfo>());
+}
+}
+
+/**
+ * @tc.number: OnEventDisconnectedEapAuthFailByReasonCode_001
+ * @tc.name: OnEventDisconnected with 802.1X auth failed reason
+ * @tc.desc: AP kicks sta with reason 23 on an EAP network, onWpaEapAuthFail is invoked
+ */
+HWTEST_F(WifiHdiWpaCallbackTest, OnEventDisconnectedEapAuthFailByReasonCode, TestSize.Level1)
+{
+    WifiScanInfo scanInfo;
+    scanInfo.bssid = TEST_EAP_BSSID_STR;
+    scanInfo.capabilities = "[WPA2-EAP-CCMP][ESS]";
+    std::vector<WifiScanInfo> scanInfoList;
+    scanInfoList.push_back(scanInfo);
+    SaveEapScanInfoList(scanInfoList);
+
+    std::string receivedBssid;
+    WifiStaHalInterface::GetInstance().mStaCallback[0].onWpaEapAuthFail =
+        [&receivedBssid](const std::string &bssid) { receivedBssid = bssid; };
+
+    struct HdiWpaDisconnectParam disconectParam;
+    disconectParam.bssid = const_cast<uint8_t *>(TEST_EAP_BSSID);
+    disconectParam.bssidLen = TEST_EAP_BSSID_LEN;
+    disconectParam.reasonCode = TEST_EAP_AUTH_FAIL_REASON_CODE;
+    disconectParam.locallyGenerated = 0;
+    int32_t result = OnEventDisconnected(nullptr, &disconectParam, "wlan0");
+    EXPECT_EQ(result, 0);
+    EXPECT_EQ(receivedBssid, TEST_EAP_BSSID_STR);
+
+    ResetStaEapCallback();
+}
+
+/**
+ * @tc.number: OnEventDisconnectedEapAuthFailByLocalTimeout_001
+ * @tc.name: OnEventDisconnected with supplicant giving up during 802.1X auth
+ * @tc.desc: Locally generated disconnect in ASSOCIATED state on an EAP network triggers onWpaEapAuthFail
+ */
+HWTEST_F(WifiHdiWpaCallbackTest, OnEventDisconnectedEapAuthFailByLocalTimeout, TestSize.Level1)
+{
+    struct HdiWpaStateChangedParam stateParam;
+    stateParam.ssid = nullptr;
+    stateParam.ssidLen = 0;
+    stateParam.status = static_cast<int>(SupplicantState::ASSOCIATED);
+    ASSERT_EQ(OnEventStateChanged(nullptr, &stateParam, "wlan0"), 0);
+
+    WifiScanInfo scanInfo;
+    scanInfo.bssid = TEST_EAP_BSSID_STR;
+    scanInfo.capabilities = "[WPA3-EAP-SHA256][ESS]";
+    std::vector<WifiScanInfo> scanInfoList;
+    scanInfoList.push_back(scanInfo);
+    SaveEapScanInfoList(scanInfoList);
+
+    std::string receivedBssid;
+    WifiStaHalInterface::GetInstance().mStaCallback[0].onWpaEapAuthFail =
+        [&receivedBssid](const std::string &bssid) { receivedBssid = bssid; };
+
+    struct HdiWpaDisconnectParam disconectParam;
+    disconectParam.bssid = const_cast<uint8_t *>(TEST_EAP_BSSID);
+    disconectParam.bssidLen = TEST_EAP_BSSID_LEN;
+    disconectParam.reasonCode = 3;
+    disconectParam.locallyGenerated = 1;
+    int32_t result = OnEventDisconnected(nullptr, &disconectParam, "wlan0");
+    EXPECT_EQ(result, 0);
+    EXPECT_EQ(receivedBssid, TEST_EAP_BSSID_STR);
+
+    ResetStaEapCallback();
+}
+
+/**
+ * @tc.number: OnEventDisconnectedEapSuppressedWhenPsk_001
+ * @tc.name: OnEventDisconnected EAP auth fail suppressed on PSK network
+ * @tc.desc: Capabilities match both EAP and PSK, isPsk suppresses onWpaEapAuthFail
+ */
+HWTEST_F(WifiHdiWpaCallbackTest, OnEventDisconnectedEapSuppressedWhenPsk, TestSize.Level1)
+{
+    WifiScanInfo scanInfo;
+    scanInfo.bssid = TEST_EAP_BSSID_STR;
+    scanInfo.capabilities = "[WPA2-EAP-PSK-CCMP][ESS]";
+    std::vector<WifiScanInfo> scanInfoList;
+    scanInfoList.push_back(scanInfo);
+    SaveEapScanInfoList(scanInfoList);
+
+    std::string receivedBssid;
+    WifiStaHalInterface::GetInstance().mStaCallback[0].onWpaEapAuthFail =
+        [&receivedBssid](const std::string &bssid) { receivedBssid = bssid; };
+
+    struct HdiWpaDisconnectParam disconectParam;
+    disconectParam.bssid = const_cast<uint8_t *>(TEST_EAP_BSSID);
+    disconectParam.bssidLen = TEST_EAP_BSSID_LEN;
+    disconectParam.reasonCode = TEST_EAP_AUTH_FAIL_REASON_CODE;
+    disconectParam.locallyGenerated = 0;
+    int32_t result = OnEventDisconnected(nullptr, &disconectParam, "wlan0");
+    EXPECT_EQ(result, 0);
+    EXPECT_TRUE(receivedBssid.empty());
+
+    ResetStaEapCallback();
+}
+
+/**
+ * @tc.number: OnEventDisconnectedEapSuppressedNoEapCapability_001
+ * @tc.name: OnEventDisconnected EAP auth fail suppressed without EAP capability
+ * @tc.desc: Non EAP/PSK network disconnect does not trigger onWpaEapAuthFail
+ */
+HWTEST_F(WifiHdiWpaCallbackTest, OnEventDisconnectedEapSuppressedNoEapCapability, TestSize.Level1)
+{
+    WifiScanInfo scanInfo;
+    scanInfo.bssid = TEST_EAP_BSSID_STR;
+    scanInfo.capabilities = "[WEP][ESS]";
+    std::vector<WifiScanInfo> scanInfoList;
+    scanInfoList.push_back(scanInfo);
+    SaveEapScanInfoList(scanInfoList);
+
+    std::string receivedBssid;
+    WifiStaHalInterface::GetInstance().mStaCallback[0].onWpaEapAuthFail =
+        [&receivedBssid](const std::string &bssid) { receivedBssid = bssid; };
+
+    struct HdiWpaDisconnectParam disconectParam;
+    disconectParam.bssid = const_cast<uint8_t *>(TEST_EAP_BSSID);
+    disconectParam.bssidLen = TEST_EAP_BSSID_LEN;
+    disconectParam.reasonCode = TEST_EAP_AUTH_FAIL_REASON_CODE;
+    disconectParam.locallyGenerated = 1;
+    int32_t result = OnEventDisconnected(nullptr, &disconectParam, "wlan0");
+    EXPECT_EQ(result, 0);
+    EXPECT_TRUE(receivedBssid.empty());
+
+    ResetStaEapCallback();
+}
+
+/**
+ * @tc.number: OnEventDisconnectedEapAuthFailCallbackNotSet_001
+ * @tc.name: OnEventDisconnected with onWpaEapAuthFail not registered
+ * @tc.desc: Null onWpaEapAuthFail callback on EAP auth fail does not crash
+ */
+HWTEST_F(WifiHdiWpaCallbackTest, OnEventDisconnectedEapAuthFailCallbackNotSet, TestSize.Level1)
+{
+    WifiScanInfo scanInfo;
+    scanInfo.bssid = TEST_EAP_BSSID_STR;
+    scanInfo.capabilities = "[WPA2-EAP-CCMP][ESS]";
+    std::vector<WifiScanInfo> scanInfoList;
+    scanInfoList.push_back(scanInfo);
+    SaveEapScanInfoList(scanInfoList);
+
+    WifiStaHalInterface::GetInstance().mStaCallback[0].onWpaEapAuthFail = nullptr;
+
+    struct HdiWpaDisconnectParam disconectParam;
+    disconectParam.bssid = const_cast<uint8_t *>(TEST_EAP_BSSID);
+    disconectParam.bssidLen = TEST_EAP_BSSID_LEN;
+    disconectParam.reasonCode = TEST_EAP_AUTH_FAIL_REASON_CODE;
+    disconectParam.locallyGenerated = 0;
+    int32_t result = OnEventDisconnected(nullptr, &disconectParam, "wlan0");
+    EXPECT_EQ(result, 0);
+
+    ResetStaEapCallback();
 }
 } // namespace Wifi
 } // namespace OHOS

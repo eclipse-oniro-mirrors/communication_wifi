@@ -94,6 +94,13 @@ public:
     void OnWpaSsidWrongKeyCallBack(const std::string &bssid);
 
     /**
+     * @Description : Callback of the Wpa EAP authentication failed event.
+     *
+     * @param bssid: bssid of the network [in]
+     */
+    void OnWpaEapAuthFailCallBack(const std::string &bssid);
+
+    /**
      * @Description : Callback of the Connection Full event.
      *
      * @param status - status codes [in]

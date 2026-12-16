@@ -1604,7 +1604,8 @@ bool StaStateMachine::ApLinkingState::ExecuteStateMsg(InternalMessagePtr msg)
         case WIFI_SVR_CMD_STA_WPA_PASSWD_WRONG_EVENT:
         case WIFI_SVR_CMD_STA_WPA_FULL_CONNECT_EVENT:
         case WIFI_SVR_CMD_STA_WPA_ASSOC_REJECT_EVENT:
-        case WIFI_SVR_CMD_STA_WPA_AUTH_TIMEOUT_EVENT: {
+        case WIFI_SVR_CMD_STA_WPA_AUTH_TIMEOUT_EVENT:
+        case WIFI_SVR_CMD_STA_WPA_EAP_AUTH_FAIL_EVENT: {
             ret = EXECUTED;
             DealWpaLinkFailEvent(msg);
             break;
@@ -1653,7 +1654,8 @@ void StaStateMachine::ApLinkingState::HandlePasswdWrongReport(
 void StaStateMachine::ApLinkingState::DealWpaLinkPasswdWrongFailEvent(InternalMessagePtr msg)
 {
     std::string bssid = msg->GetStringFromMessage();
-    WIFI_LOGI("ApLinkingState reveived wpa passwd wrong event, bssid:%{public}s.\n", MacAnonymize(bssid).c_str());
+    WIFI_LOGI("ApLinkingState reveived wpa passwd wrong or eap auth fail event, bssid:%{public}s.\n",
+        MacAnonymize(bssid).c_str());
     if (bssid != "") {
         pStaStateMachine->linkedInfo.bssid = bssid;
     }
@@ -1747,6 +1749,7 @@ void StaStateMachine::ApLinkingState::DealWpaLinkFailEvent(InternalMessagePtr ms
     std::string ifaceName = WifiConfigCenter::GetInstance().GetStaIfaceName(pStaStateMachine->m_instId);
     switch (eventName) {
         case WIFI_SVR_CMD_STA_WPA_PASSWD_WRONG_EVENT:
+        case WIFI_SVR_CMD_STA_WPA_EAP_AUTH_FAIL_EVENT:
             DealWpaLinkPasswdWrongFailEvent(msg);
             break;
         case WIFI_SVR_CMD_STA_WPA_FULL_CONNECT_EVENT:
@@ -1853,6 +1856,7 @@ bool StaStateMachine::ApLinkedState::HandleExtMsg(InternalMessagePtr msg)
             DealNoInternetTimeout();
             break;
         case WIFI_SVR_CMD_STA_WPA_PASSWD_WRONG_EVENT:
+        case WIFI_SVR_CMD_STA_WPA_EAP_AUTH_FAIL_EVENT:
         case WIFI_SVR_CMD_STA_WPA_FULL_CONNECT_EVENT:
         case WIFI_SVR_CMD_STA_WPA_ASSOC_REJECT_EVENT:
         case WIFI_SVR_CMD_STA_WPA_AUTH_TIMEOUT_EVENT: {
@@ -1888,6 +1892,8 @@ void StaStateMachine::ApLinkedState::HandleNetWorkConnectionEvent(InternalMessag
     if (!pStaStateMachine->CanArpReachable()) {
         WIFI_LOGI("Arp not reachable, start to dhcp.");
         WriteWifiSelfcureHisysevent(static_cast<int>(WifiSelfcureType::ROAMING_ABNORMAL));
+        /* Record the roamed bssid for the silent reconnect when dhcp times out in GetIpState. */
+        pStaStateMachine->roamArpDhcpReconnectBssid_ = bssid;
         pStaStateMachine->SwitchState(pStaStateMachine->pGetIpState);
     } else {
         WIFI_LOGI("Arp reachable, stay in linked state.");
@@ -2031,8 +2037,15 @@ void StaStateMachine::ApLinkedState::DealWpaLinkFailEventInApLinked(InternalMess
         "isCurrentRoaming_=%{public}d", MacAnonymize(bssid).c_str(),
         MacAnonymize(pStaStateMachine->targetRoamBssid).c_str(), pStaStateMachine->isCurrentRoaming_);
     if (pStaStateMachine->isCurrentRoaming_ && bssid == pStaStateMachine->targetRoamBssid) {
+        /* Framework roaming with a link failure on the roam target: try one silent reconnect to the
+         * roamed bssid with the wifi2wifi shield logic first; on failure fall back to the normal
+         * reason report and disconnect process below. */
+        if (pStaStateMachine->TryRoamSilentReconnect(bssid)) {
+            return;
+        }
             switch (msg->GetMessageName()) {
-                case WIFI_SVR_CMD_STA_WPA_PASSWD_WRONG_EVENT: {
+                case WIFI_SVR_CMD_STA_WPA_PASSWD_WRONG_EVENT:
+                case WIFI_SVR_CMD_STA_WPA_EAP_AUTH_FAIL_EVENT: {
                     pStaStateMachine->NotifyWifiDisconnectReason(WifiDisconnectReason::DISCONNECT_BY_ROAMING_FAIL,
                         RoamingResultType::TYPE_ROAMING_PASSWD_WRONG);
                     break;
@@ -2076,6 +2089,32 @@ void StaStateMachine::StartDisConnectToNetwork()
         InvokeOnStaConnChanged(OperateResState::DISCONNECT_DISCONNECT_FAILED, linkedInfo);
         WIFI_LOGE("Disconnect() failed m_instId:%{public}d!", m_instId);
     }
+}
+
+bool StaStateMachine::TryRoamSilentReconnect(const std::string &bssid)
+{
+    /* One-shot: consume the roamed bssid first, a later failure falls back to the normal process. */
+    roamArpDhcpReconnectBssid_ = "";
+    if (bssid.empty() || bssid == WPA_BSSID_ANY || linkedInfo.networkId == INVALID_NETWORK_ID) {
+        WIFI_LOGE("TryRoamSilentReconnect invalid param, networkId:%{public}d, bssid:%{public}s",
+            linkedInfo.networkId, MacAnonymize(bssid).c_str());
+        return false;
+    }
+    WIFI_LOGI("Roam transient fault, try silent reconnect to roamed bssid, networkId:%{public}d, "
+        "bssid:%{public}s", linkedInfo.networkId, MacAnonymize(bssid).c_str());
+    StopDhcp(true, true);
+    /* Reconnect directly to the roamed bssid. The connect implicitly disconnects the current link first,
+     * and skips random mac reset with NETWORK_SELECTED_BY_FAST_RECONNECT. */
+    if (StartConnectToNetwork(linkedInfo.networkId, bssid, NETWORK_SELECTED_BY_FAST_RECONNECT)
+        != WIFI_OPT_SUCCESS) {
+        WIFI_LOGE("TryRoamSilentReconnect start connect failed, fallback to normal process.");
+        return false;
+    }
+    reconnType_ = RECONNECT_TYPE_ROAM_DHCP;
+    /* ApReconnectState shields the disconnect events from settings and status bar during reconnect,
+     * and reports the deferred disconnect reason when the reconnect fails or times out. */
+    SwitchState(pApReConnectState);
+    return true;
 }
 
 int StaStateMachine::RegisterDhcpCallBack()
@@ -2196,9 +2235,16 @@ void StaStateMachine::GetIpState::GoInState()
         if (dhcpRet == 0) {
             // start timer to deal with dhcp timeout when not static ip
             if (!isStaticIpv4 && !isStaticIpv6) {
-                WIFI_LOGI("StartTimer CMD_START_GET_DHCP_IP_TIMEOUT 30s");
+                /* Dhcp redo after roaming (arp check failed in ApLinkedState/ApRoamingState): use a
+                 * shorter timeout, so the silent reconnect or the deferred disconnect notify happens
+                 * much earlier. */
+                bool isRoamRedoDhcp = !pStaStateMachine->roamArpDhcpReconnectBssid_.empty();
+                int dhcpTimeoutDelay = isRoamRedoDhcp ? STA_ROAMING_GET_DHCP_IP_DELAY :
+                    STA_SIGNAL_START_GET_DHCP_IP_DELAY;
+                WIFI_LOGI("StartTimer CMD_START_GET_DHCP_IP_TIMEOUT %{public}d ms, isRoamRedoDhcp:%{public}d",
+                    dhcpTimeoutDelay, static_cast<int>(isRoamRedoDhcp));
                 pStaStateMachine->StartTimer(static_cast<int>(CMD_START_GET_DHCP_IP_TIMEOUT),
-                    STA_SIGNAL_START_GET_DHCP_IP_DELAY);
+                    dhcpTimeoutDelay);
             }
             return;
         }
@@ -2226,6 +2272,7 @@ void StaStateMachine::GetIpState::GoOutState()
     WIFI_LOGI("GetIpState GoOutState function.");
     pStaStateMachine->StopTimer(static_cast<int>(CMD_START_GET_DHCP_IP_TIMEOUT));
     pStaStateMachine->HandlePostDhcpSetup();
+    pStaStateMachine->roamArpDhcpReconnectBssid_ = "";
 }
 
 bool StaStateMachine::GetIpState::ExecuteStateMsg(InternalMessagePtr msg)
@@ -2319,10 +2366,16 @@ void StaStateMachine::GetIpState::DealGetDhcpIpv4Timeout(InternalMessagePtr msg)
     utils.AddException(pStaStateMachine->linkedInfo.ssid,
         ExceptionReason::DHCP_GET_IP_TIMEOUT, -1, "wifi sta dhcp get ip timeout (30s)");
 #endif
+    EnhanceWriteDhcpFailHiSysEvent("DHCP_TIMEOUT");
+    /* Roaming with arp check failed and dhcp timeout: reconnect to the roamed bssid silently first,
+     * and defer the disconnect message to settings and status bar until reconnect fails or times out. */
+    std::string roamReconnectBssid = pStaStateMachine->roamArpDhcpReconnectBssid_;
+    if (!roamReconnectBssid.empty() && pStaStateMachine->TryRoamSilentReconnect(roamReconnectBssid)) {
+        return;
+    }
     pStaStateMachine->NotifyWifiDisconnectReason(WifiDisconnectReason::DISCONNECT_BY_DHCP_FAIL,
         DhcpFailType::TYPE_GET_IP_TIMEOUT);
     pStaStateMachine->StartDisConnectToNetwork();
-    EnhanceWriteDhcpFailHiSysEvent("DHCP_TIMEOUT");
 }
 
 bool StaStateMachine::GetIpState::IsPublicESS()
@@ -3683,9 +3736,14 @@ void StaStateMachine::ApRoamingState::DealApRoamingStateTimeout(InternalMessageP
         return;
     }
     WIFI_HILOG_COMM_INFO("DealApRoamingStateTimeout StopTimer aproaming timer");
+    pStaStateMachine->StopTimer(static_cast<int>(CMD_AP_ROAMING_TIMEOUT_CHECK));
+    /* Roaming timeout: try one silent reconnect to the roamed bssid with the wifi2wifi shield logic
+     * first, before notifying the disconnect to settings and status bar. */
+    if (pStaStateMachine->TryRoamSilentReconnect(pStaStateMachine->targetRoamBssid)) {
+        return;
+    }
     pStaStateMachine->NotifyWifiDisconnectReason(WifiDisconnectReason::DISCONNECT_BY_ROAMING_FAIL,
         RoamingResultType::TYPE_ROAMING_TIMEOUT);
-    pStaStateMachine->StopTimer(static_cast<int>(CMD_AP_ROAMING_TIMEOUT_CHECK));
     pStaStateMachine->StartDisConnectToNetwork();
     pStaStateMachine->SwitchState(pStaStateMachine->pSeparatedState);
 }
@@ -3702,6 +3760,8 @@ bool StaStateMachine::ApRoamingState::HandleNetworkConnectionEvent(InternalMessa
     if (!pStaStateMachine->CanArpReachable()) {
         WIFI_LOGI("Arp is not reachable");
         WriteWifiSelfcureHisysevent(static_cast<int>(WifiSelfcureType::ROAMING_ABNORMAL));
+        /* Record the roamed bssid for one silent reconnect when dhcp times out in GetIpState. */
+        pStaStateMachine->roamArpDhcpReconnectBssid_ = bssid;
         /* The current state of StaStateMachine transfers to GetIpState. */
         pStaStateMachine->SwitchState(pStaStateMachine->pGetIpState);
     } else {
@@ -3891,6 +3951,11 @@ void StaStateMachine::ApReconnectState::SetFastReconnectState(bool isFastReconne
 void StaStateMachine::ApReconnectState::HandleReconnTimeout(bool &ret)
 {
     ret = EXECUTED;
+    if (pStaStateMachine->reconnType_ == RECONNECT_TYPE_ROAM_DHCP) {
+        /* Silent reconnect after a roam transient fault has timed out, report the deferred disconnect reason. */
+        pStaStateMachine->NotifyWifiDisconnectReason(WifiDisconnectReason::DISCONNECT_BY_ROAMING_FAIL,
+            RoamingResultType::TYPE_ROAMING_TIMEOUT);
+    }
 #ifndef OHOS_ARCH_LITE
     if (pStaStateMachine->enhanceService_ != nullptr) {
         pStaStateMachine->enhanceService_->GenelinkInterface(MultiLinkDefs::NOTIFY_DELAY_DISCONNECTED,

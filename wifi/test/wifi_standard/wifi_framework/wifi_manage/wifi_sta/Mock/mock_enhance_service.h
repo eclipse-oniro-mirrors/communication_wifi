@@ -35,7 +35,11 @@ public:
     // SetWifiSelfCureState 调用记录（快速回连和自愈状态通知），供 UT 断言
     bool lastSelfCureState = false;
     int selfCureStateCallCount = 0;
- 
+    // NotifyWifiDisconnectReason 调用记录（漫游失败/密码错误等断连原因上送），供 UT 断言
+    int wifiDisconnectReasonCallCount = 0;
+    int lastWifiDisconnectReason = 0;
+    int lastWifiDisconnectSubReason = 0;
+
     ErrCode RegisterMovementEnhanceCallback(MovementEnhanceCallback callback) override { return WIFI_OPT_SUCCESS; }
     ErrCode UnRegisterMovementEnhanceCallback() override { return WIFI_OPT_SUCCESS; }
     ErrCode Init() override { return WIFI_OPT_SUCCESS; }
@@ -106,7 +110,12 @@ public:
     void OnFoldStateChanged(const int foldStatus) override {}
     void SetChipSetInfos(int chipsetCategory, int chipsetFeatureCapability) override {}
     bool IsSupportLpScanAbility() override { return false; }
-    void NotifyWifiDisconnectReason(const int reason, const int subReason) override {}
+    void NotifyWifiDisconnectReason(const int reason, const int subReason) override
+    {
+        ++wifiDisconnectReasonCallCount;
+        lastWifiDisconnectReason = reason;
+        lastWifiDisconnectSubReason = subReason;
+    }
     bool GrsProbe() override { return false; }
     int GenelinkInterface(int eventId, int commParam) override { return 0; }
     ErrCode NotifyGenelinkSelectedConfig(WifiDeviceConfig &config) override { return WIFI_OPT_SUCCESS; }
