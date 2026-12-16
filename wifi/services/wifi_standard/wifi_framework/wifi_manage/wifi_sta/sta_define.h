@@ -138,6 +138,7 @@ enum NetworkFailReason {
     IPV6_STATE_UNREACHABLE,
     IPV6_STATE_UNREACHABLE_WLAN1,
     IPV6_STATE_FAILED_DISABLE,
+    NO_INTERNET_WIFI_TO_WIFI,
 };
 
 typedef enum EnumNetWorkState {

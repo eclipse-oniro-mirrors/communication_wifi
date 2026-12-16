@@ -47,6 +47,7 @@ enum class EventAccessInternetFailReason {
     HTTP_OPERATE_RES = 1,
     NOINTERNET = 2,
     IPV6_FAILED = 3,
+    WIFI_PRO = 4,
 };
 
 inline const int HISYS_EVENT_DEFAULT_VALUE = -1;
