@@ -145,8 +145,10 @@ public:
     bool IsDpaSwitchingInClone() override { return false; }
     void NotifyDpaSwitch(DpaSwitchDir direction, bool isReset) override {}
     void OnAppDied(const std::string &bundleName) override {}
+#ifdef FEATURE_VAP_CSA_FOLLOW
     int GetChba0Freq() override { return 0; }
     bool StaWaitForVapSwitch(int targetStaFreq) override { return false; }
+#endif
 };
 }  // namespace Wifi
 }  // namespace OHOS
