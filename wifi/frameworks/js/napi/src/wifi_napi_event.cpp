@@ -656,18 +656,22 @@ napi_value Off(napi_env env, napi_callback_info cbinfo) {
 napi_value OnP2pServiceDiscovery(napi_env env, napi_callback_info cbinfo)
 {
     TRACE_FUNC_CALL;
+    size_t requireArgc = 1;
     size_t argc = 1;
     napi_value argv[1] = {0};
     napi_get_cb_info(env, cbinfo, &argc, argv, nullptr, nullptr);
-    if (argc < 1) {
+    if (requireArgc > argc) {
+        WIFI_LOGE("requireArgc:%{public}zu, argc:%{public}zu", requireArgc, argc);
         WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM, SYSCAP_WIFI_P2P);
     }
+
     napi_valuetype handler = napi_undefined;
     napi_typeof(env, argv[0], &handler);
     if (handler != napi_function) {
+        WIFI_LOGE("argv != napi_function");
         WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM, SYSCAP_WIFI_P2P);
     }
-    EventRegister::GetInstance().Register(env, EVENT_P2P_SERVICE_DISCOVERY, argv[0]);
+    EventRegister::GetInstance().Register(env, EVENT_P2P_SERVICE_DISCOVERY, argv[0], true);
     napi_value result = nullptr;
     napi_get_undefined(env, &result);
     return result;
@@ -676,20 +680,21 @@ napi_value OnP2pServiceDiscovery(napi_env env, napi_callback_info cbinfo)
 napi_value OffP2pServiceDiscovery(napi_env env, napi_callback_info cbinfo)
 {
     TRACE_FUNC_CALL;
+    size_t requireArgcWithCb = 1;
     size_t argc = 1;
     napi_value argv[1] = {0};
     napi_get_cb_info(env, cbinfo, &argc, argv, nullptr, nullptr);
-    napi_valuetype handler = napi_undefined;
-    if (argc >= 1) {
+
+    if (argc >= requireArgcWithCb) {
+        napi_valuetype handler = napi_undefined;
         napi_typeof(env, argv[0], &handler);
-        if (handler != napi_function && handler != napi_null && handler != napi_undefined) {
+        if (handler != napi_function) {
+            WIFI_LOGE("argv != napi_function");
             WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM, SYSCAP_WIFI_P2P);
         }
-    }
-    if (argc >= 1 && handler == napi_function) {
-        EventRegister::GetInstance().Unregister(env, EVENT_P2P_SERVICE_DISCOVERY, argv[0]);
+        EventRegister::GetInstance().Unregister(env, EVENT_P2P_SERVICE_DISCOVERY, argv[0], true);
     } else {
-        EventRegister::GetInstance().Unregister(env, EVENT_P2P_SERVICE_DISCOVERY, nullptr);
+        EventRegister::GetInstance().Unregister(env, EVENT_P2P_SERVICE_DISCOVERY, nullptr, true);
     }
     napi_value result = nullptr;
     napi_get_undefined(env, &result);
@@ -877,7 +882,7 @@ bool EventRegister::IsEventSupport(const std::string& type)
     return g_supportEventList.find(type) != g_supportEventList.end();
 }
 
-void EventRegister::Register(const napi_env& env, const std::string& type, napi_value handler)
+void EventRegister::Register(const napi_env& env, const std::string& type, napi_value handler, bool isNumErrCode)
 {
     int32_t sysCap = findSysCap(type);
     WIFI_LOGI("Register event: %{public}s, env: %{private}p, %{public}d.",
@@ -885,7 +890,11 @@ void EventRegister::Register(const napi_env& env, const std::string& type, napi_
     if (!IsEventSupport(type)) {
         WIFI_LOGE("Register type error or not support!");
 #ifdef ENABLE_NAPI_WIFI_MANAGER
-        HandleSyncErrCode(env, WIFI_OPT_NOT_SUPPORTED, sysCap);
+        if (isNumErrCode) {
+            HandleSyncErrCodeByNum(env, WIFI_OPT_NOT_SUPPORTED, sysCap);
+        } else {
+            HandleSyncErrCode(env, WIFI_OPT_NOT_SUPPORTED, sysCap);
+        }
 #endif
         return;
     }
@@ -893,7 +902,11 @@ void EventRegister::Register(const napi_env& env, const std::string& type, napi_
     ErrCode ret = RegisterWifiEvents(sysCap, type);
     if (ret != WIFI_OPT_SUCCESS) {
 #ifdef ENABLE_NAPI_WIFI_MANAGER
-        HandleSyncErrCode(env, ret, sysCap);
+        if (isNumErrCode) {
+            HandleSyncErrCodeByNum(env, ret, sysCap);
+        } else {
+            HandleSyncErrCode(env, ret, sysCap);
+        }
 #endif
         return;
     }
@@ -966,7 +979,7 @@ void EventRegister::DeleteAllRegisterObj(const napi_env& env, std::vector<RegObj
     }
 }
 
-void EventRegister::Unregister(const napi_env& env, const std::string& type, napi_value handler)
+void EventRegister::Unregister(const napi_env& env, const std::string& type, napi_value handler, bool isNumErrCode)
 {
     int32_t sysCap = findSysCap(type);
     WIFI_LOGI("Unregister event: %{public}s, env: %{private}p, sysCap:%{public}d",
@@ -974,7 +987,11 @@ void EventRegister::Unregister(const napi_env& env, const std::string& type, nap
     if (!IsEventSupport(type)) {
         WIFI_LOGE("Unregister type error or not support!");
 #ifdef ENABLE_NAPI_WIFI_MANAGER
-        HandleSyncErrCode(env, WIFI_OPT_NOT_SUPPORTED, sysCap);
+        if (isNumErrCode) {
+            HandleSyncErrCodeByNum(env, WIFI_OPT_NOT_SUPPORTED, sysCap);
+        } else {
+            HandleSyncErrCode(env, WIFI_OPT_NOT_SUPPORTED, sysCap);
+        }
 #endif
         return;
     }
@@ -983,7 +1000,11 @@ void EventRegister::Unregister(const napi_env& env, const std::string& type, nap
     if (iter == g_eventRegisterInfo.end()) {
         WIFI_LOGE("Unregister type not registered!");
 #ifdef ENABLE_NAPI_WIFI_MANAGER
-        HandleSyncErrCode(env, WIFI_OPT_INVALID_CONFIG, sysCap);
+        if (isNumErrCode) {
+            HandleSyncErrCodeByNum(env, WIFI_OPT_INVALID_CONFIG, sysCap);
+        } else {
+            HandleSyncErrCode(env, WIFI_OPT_INVALID_CONFIG, sysCap);
+        }
 #endif
         return;
     }
