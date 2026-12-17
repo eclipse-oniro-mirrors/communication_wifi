@@ -21,15 +21,13 @@ namespace OHOS {
 namespace Wifi {
 /*
  * Header-only stub of IEnhanceService for StaStateMachine unit tests.
- * Only GetWifiEnhanceConfig(AIRPLANE_SSID_LIST) is exercised by the tested
- * code path; all other pure virtuals are no-op/default returns so the class
- * can be instantiated without a full gMock mock (IEnhanceService has 60+
- * pure virtuals). Tests set `airplaneSsidList` before calling
- * SyncDeviceEverConnectedState to drive the airplane-SSID branch.
+ * Only GetWifiEnhanceConfig and the disconnect-reason reporting path are
+ * exercised by the tested code; all other pure virtuals are no-op/default
+ * returns so the class can be instantiated without a full gMock mock
+ * (IEnhanceService has 60+ pure virtuals).
  */
 class MockEnhanceService : public IEnhanceService {
 public:
-    std::vector<std::string> airplaneSsidList;
     // 校园WiFi自动认证能力开关（enhance 侧特性宏+CCM 开关的综合结果），默认关闭
     bool campusWifiAuthEnabled = false;
     // SetWifiSelfCureState 调用记录（快速回连和自愈状态通知），供 UT 断言
@@ -88,15 +86,12 @@ public:
     void OnDialogClick(bool click) override {}
     void ResetNetworkSettingsNotify() override {}
     int FreqEnhance(int freq, bool is160M) override { return freq; }
-    bool DfsUsable() override { return false; }
     void SetEnhanceSignalPollInfo(WifiSignalPollInfo &info) override {}
     void NotifyMloSignalPollInfo(std::vector<WifiSignalPollInfo> &mloSignalInfo) override {}
     void CrowdsourcedDataReportInterface(const WifiCrowdsourcedInfo& wifiCrowdsourcedInfo) override {}
     void OnWifiLinkTypeChanged(const WifiLinkType &wifiLinkType) override {}
     void HandleBeaconLost() override {}
     std::string CheckPortalNet(const std::string &ssid, const std::string &portalUrl) override { return ""; }
-    bool IsCampusWifiAuthEnabled() override { return campusWifiAuthEnabled; }
-    bool HasCampusWifiCredential(const std::string &ssid) override { return false; }
     LimitSwitchScenes GetLimitSwitchScenes() override { return LimitSwitchScenes{}; }
     DfsControlData GetDfsControlData() override { return DfsControlData{}; }
     void CloseCAC() override {}
@@ -129,10 +124,13 @@ public:
     void SetGameLatencyFeatureEnabled(bool enabled, const std::string& featureName) override {}
     EnhanceConfigVariant GetWifiEnhanceConfig(WifiEnhanceConfigType type) override
     {
-        if (type == WifiEnhanceConfigType::AIRPLANE_SSID_LIST) {
-            return airplaneSsidList;
+        if (type == WifiEnhanceConfigType::FAST_RECONNECT) {
+            return WifiFastReconnectConfig{};
         }
-        return std::vector<std::string>{};
+        if (type == WifiEnhanceConfigType::CAMPUS_WIFI_STATE) {
+            return campusWifiAuthEnabled;
+        }
+        return false;
     }
     void ReportGameSceneInfo(const WifiNetworkControlInfo &networkControlInfo) override {}
     void OnWifiDeviceConfigChange(int32_t status, const WifiDeviceConfig &config, bool isRemoveAll) override {}
@@ -142,12 +140,13 @@ public:
     void UpdateNetStatsTraffic(const NetStats& netStats) override {}
     void SetEnhanceP2pSignalPollInfo(bool needKeepAlgo, const WifiSignalPollInfo &info,
         const std::string p2pInterfaceName) override {}
-    ErrCode StartExtPortal(std::string &url, int netId, int deviceType) override { return WIFI_OPT_SUCCESS; }
     void ReportChrEventData(const std::string eventname, const std::string jsonBody) override {}
     bool IsDpaSwitchAllowed() override { return false; }
     bool IsDpaSwitchingInClone() override { return false; }
     void NotifyDpaSwitch(DpaSwitchDir direction, bool isReset) override {}
     void OnAppDied(const std::string &bundleName) override {}
+    int GetChba0Freq() override { return 0; }
+    bool StaWaitForVapSwitch(int targetStaFreq) override { return false; }
 };
 }  // namespace Wifi
 }  // namespace OHOS
