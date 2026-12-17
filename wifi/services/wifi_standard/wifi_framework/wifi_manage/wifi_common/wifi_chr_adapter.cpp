@@ -344,7 +344,7 @@ void EnhanceWriteArpInfoHiSysEvent(uint64_t arpRtt, int32_t arpFailedCount, int3
     cJSON_Delete(root);
 }
  
-void EnhanceWriteLinkInfoHiSysEvent(int signalLevel, int rssi, int band, int linkSpeed)
+void EnhanceWriteLinkInfoHiSysEvent(int signalLevel, int rssi, int band, int linkSpeed, const std::string &ifaceName)
 {
     cJSON *root = cJSON_CreateObject();
     if (root == nullptr) {
@@ -355,14 +355,15 @@ void EnhanceWriteLinkInfoHiSysEvent(int signalLevel, int rssi, int band, int lin
     cJSON_AddNumberToObject(root, "BAND", band);
     cJSON_AddNumberToObject(root, "RSSI", rssi);
     cJSON_AddNumberToObject(root, "LINKSPEED", linkSpeed);
- 
+    cJSON_AddStringToObject(root, "IFACE_NAME", ifaceName.c_str());
+
     char *jsonStr = cJSON_PrintUnformatted(root);
     if (jsonStr == nullptr) {
         cJSON_Delete(root);
         return;
     }
     if (!EnhanceWriteEventIpc("EVENT_LINK_INFO", std::string(jsonStr))) {
-        WriteLinkInfoHiSysEvent(signalLevel, rssi, band, linkSpeed);
+        WriteLinkInfoHiSysEvent(signalLevel, rssi, band, linkSpeed, ifaceName);
     }
     free(jsonStr);
     cJSON_Delete(root);

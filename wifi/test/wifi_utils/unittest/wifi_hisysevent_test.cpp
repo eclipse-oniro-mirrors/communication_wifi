@@ -50,7 +50,7 @@ HWTEST_F(WifiHisyseventTest, WriteArpInfoHiSysEventTest, TestSize.Level1)
 
 HWTEST_F(WifiHisyseventTest, WriteLinkInfoHiSysEventTest, TestSize.Level1)
 {
-    WriteLinkInfoHiSysEvent(0, 0, 0, 0);
+    WriteLinkInfoHiSysEvent(0, 0, 0, 0, "wlan0");
     EXPECT_FALSE(g_errLog.find("service is null") != std::string::npos);
 }
 
