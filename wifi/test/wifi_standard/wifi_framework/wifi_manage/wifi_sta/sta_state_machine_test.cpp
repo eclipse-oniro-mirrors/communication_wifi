@@ -17,6 +17,7 @@
 #include "cJSON.h"
 #include "internal_message.h"
 #include "mock_dhcp_service.h"
+#include "mock_enhance_service.h"
 #include "mock_if_config.h"
 #include "mock_wifi_chip_hal_interface.h"
 #include "mock_wifi_manager.h"
