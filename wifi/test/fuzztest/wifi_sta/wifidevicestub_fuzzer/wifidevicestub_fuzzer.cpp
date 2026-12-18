@@ -1618,7 +1618,6 @@ void WifiDeviceFuzzTestPart2()
 {
     OHOS::Wifi::OnSetTxPowerFuzzTest();
     OHOS::Wifi::OnStartWifiDetectionFuzzTest();
-    OHOS::Wifi::OnSetPortalInfoFuzzTest();
     OHOS::Wifi::OnGetMultiLinkedInfoFuzzTest();
     OHOS::Wifi::OnSetSatelliteStateFuzzTest();
     OHOS::Wifi::OnGetSupportedFeaturesFuzzTest();
@@ -1671,6 +1670,7 @@ void WifiDeviceFuzzTestPart3()
 {
     OHOS::Wifi::OnSetWifiRestrictedListFuzzTest();
     OHOS::Wifi::OnSetWifiRestrictedListInvalidFuzzTest();
+    OHOS::Wifi::OnSetPortalInfoFuzzTest();
 }
 
 /* Fuzzer entry point */
