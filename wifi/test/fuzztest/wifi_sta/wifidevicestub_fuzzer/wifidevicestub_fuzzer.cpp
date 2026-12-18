@@ -1607,7 +1607,6 @@ void WifiDeviceFuzzTest()
     OHOS::Wifi::OnDisableAutoJoinFuzzTest();
     OHOS::Wifi::OnEnableAutoJoinFuzzTest();
     OHOS::Wifi::OnStartPortalCertificationFuzzTest();
-    OHOS::Wifi::OnSetPortalInfoFuzzTest();
     OHOS::Wifi::OnGetChangeDeviceConfigFuzzTest();
     OHOS::Wifi::OnLimitSpeedFuzzTest();
     OHOS::Wifi::OnEnableHiLinkHandshakeFuzzTest();
@@ -1619,6 +1618,7 @@ void WifiDeviceFuzzTestPart2()
 {
     OHOS::Wifi::OnSetTxPowerFuzzTest();
     OHOS::Wifi::OnStartWifiDetectionFuzzTest();
+    OHOS::Wifi::OnSetPortalInfoFuzzTest();
     OHOS::Wifi::OnGetMultiLinkedInfoFuzzTest();
     OHOS::Wifi::OnSetSatelliteStateFuzzTest();
     OHOS::Wifi::OnGetSupportedFeaturesFuzzTest();
