@@ -2205,7 +2205,7 @@ NO_SANITIZE("cfi") napi_value SetPortalInfo(napi_env env, napi_callback_info inf
     }
     int32_t portalState = -1;
     napi_get_value_int32(env, argv[1], &portalState);
-    if (portalState < 0 || portalState > MAX_PORTAL_STATE) {
+    if (portalState < 0) {
         WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
     }
     ErrCode ret = wifiDevicePtr->SetPortalInfo(apInfo, portalState);

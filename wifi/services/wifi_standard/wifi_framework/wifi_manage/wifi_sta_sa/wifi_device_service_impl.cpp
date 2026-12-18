@@ -48,7 +48,6 @@
 #include "wifi_randommac_helper.h"
 #include "block_connect_service.h"
 #include "wifi_hisysevent.h"
-#include "wifi_device.h"
 #ifdef WIFI_EXCEPTION_RECORD_ENABLE
 #include "wifi_exception_record_utils.h"
 #endif
@@ -2276,7 +2275,7 @@ ErrCode WifiDeviceServiceImpl::SetPortalInfo(const std::string &apInfo, int port
         WIFI_LOGE("SetPortalInfo:VerifySetWifiInfoPermission PERMISSION_DENIED!");
         return WIFI_OPT_PERMISSION_DENIED;
     }
-    if (portalState < 0 || portalState > MAX_PORTAL_STATE) {
+    if (portalState < 0) {
         WIFI_LOGE("SetPortalInfo: portalState %{public}d is invalid!", portalState);
         return WIFI_OPT_INVALID_PARAM_NEW;
     }
@@ -2288,8 +2287,7 @@ ErrCode WifiDeviceServiceImpl::SetPortalInfo(const std::string &apInfo, int port
             return WIFI_OPT_APP_NOT_FOREGROUND;
         }
     }
-    WIFI_LOGI("SetPortalInfo, apInfo:%{public}s, portalState:%{public}d",
-        SsidAnonymize(apInfo).c_str(), portalState);
+    WIFI_LOGI("SetPortalInfo, portalState:%{public}d", portalState);
     return WIFI_OPT_SUCCESS;
 }
 

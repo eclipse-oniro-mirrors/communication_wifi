@@ -809,7 +809,7 @@ void StartPortalCertification()
 
 void SetPortalInfo(::taihe::string_view apInfo, int32_t portalState)
 {
-    if (portalState < 0 || portalState > MAX_PORTAL_STATE) {
+    if (portalState < 0) {
         WifiIdlErrorCode::TaiheSetBusinessError(__FUNCTION__, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
         return;
     }

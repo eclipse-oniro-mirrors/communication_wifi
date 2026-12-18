@@ -23,8 +23,6 @@
 
 namespace OHOS {
 namespace Wifi {
-/* Maximum valid portal authentication state reported by setPortalInfo. Valid range: [0, MAX_PORTAL_STATE]. */
-constexpr int32_t MAX_PORTAL_STATE = 10000;
 class WifiDevice {
 public:
     static std::shared_ptr<WifiDevice> GetInstance(int systemAbilityId, int instId = 0);
@@ -806,7 +804,7 @@ public:
      * @Description set portal info of the connected ap
      *
      * @param apInfo - portal ap info string, hotspot SSID (a string can be appended for special requirements)
-     * @param portalState - portal authentication state, valid range: 0 to MAX_PORTAL_STATE
+     * @param portalState - portal authentication state, valid range: must be greater than or equal to 0
      * @return ErrCode - operation result
      */
     virtual ErrCode SetPortalInfo(const std::string &apInfo, int portalState)
