@@ -69,6 +69,7 @@ ErrCode StaMonitor::InitStaMonitor()
         [this](const AssocRejectInfo &assocRejectInfo) { this->OnWpaConnectionRejectCallBack(assocRejectInfo); },
         [this](const std::string &notifyParam) { this->OnWpaStaNotifyCallBack(notifyParam); },
         [this](int reason, const std::string &bssid) {},
+        [this](const std::string &bssid) { this->OnWpaEapAuthFailCallBack(bssid); },
     };
 
     std::string ifaceName = WifiConfigCenter::GetInstance().GetStaIfaceName(m_instId);
@@ -256,6 +257,25 @@ void StaMonitor::OnWpaSsidWrongKeyCallBack(const std::string &bssid)
         return;
     }
     msg->SetMessageName(WIFI_SVR_CMD_STA_WPA_PASSWD_WRONG_EVENT);
+    msg->AddStringMessageBody(bssid);
+    pStaStateMachine->SendMessage(msg);
+}
+
+void StaMonitor::OnWpaEapAuthFailCallBack(const std::string &bssid)
+{
+    WIFI_LOGI("OnWpaEapAuthFailCallBack");
+    if (pStaStateMachine == nullptr) {
+        WIFI_LOGE("The statemachine pointer is null.");
+        return;
+    }
+
+    /* Notification state machine wpa eap authentication failed event. */
+    InternalMessagePtr msg = pStaStateMachine->CreateMessage();
+    if (msg == nullptr) {
+        WIFI_LOGE("CreateMessage failed");
+        return;
+    }
+    msg->SetMessageName(WIFI_SVR_CMD_STA_WPA_EAP_AUTH_FAIL_EVENT);
     msg->AddStringMessageBody(bssid);
     pStaStateMachine->SendMessage(msg);
 }

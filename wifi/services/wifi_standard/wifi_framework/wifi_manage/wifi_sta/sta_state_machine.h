@@ -79,6 +79,7 @@ constexpr int STA_NETWORK_CONNECTTING_DELAY = 20 * 1000;
 constexpr int STA_SIGNAL_POLL_DELAY = 3 * 1000;
 constexpr int STA_SIGNAL_POLL_DELAY_WITH_TASK = 1 * 1000;
 constexpr int STA_SIGNAL_START_GET_DHCP_IP_DELAY = 30 * 1000;
+constexpr int STA_ROAMING_GET_DHCP_IP_DELAY = 8 * 1000; // 8s for dhcp redo after roaming
 constexpr int STA_LINK_SWITCH_DETECT_DURATION = 2000; // ms
 constexpr int IPV6_DELAY_TIME = 5 * 1000; // ms
 
@@ -161,6 +162,7 @@ enum ReconnectType {
     RECONNECT_TYPE_FAST = 1,
     RECONNECT_TYPE_EHANCE_SWITCH = 2,
     RECONNECT_TYPE_GENELINK = 3,
+    RECONNECT_TYPE_ROAM_DHCP = 4,
 };
 
 inline const int DETECT_TYPE_DEFAULT = 0;
@@ -750,6 +752,17 @@ private:
     void StartDisConnectToNetwork();
 
     /**
+     * @Description  When a transient fault occurs during roaming (arp check failed and dhcp timeout,
+     *               roaming link failure, roaming timeout), reconnect to the roamed bssid silently
+     *               (disconnect first implicitly), and shield the disconnect message to settings and
+     *               status bar during reconnect, referring to the wifi2wifi shield logic. The deferred
+     *               disconnect message is reported only when the silent reconnect fails or times out.
+     * @param bssid - the bssid roamed to(in)
+     * @Return true: silent reconnect is in progress  false: start connect failed
+     */
+    bool TryRoamSilentReconnect(const std::string &bssid);
+
+    /**
      * @Description  Configure static ipaddress.
      *
      * @param staticIpAddress- static ip address(in)
@@ -1229,6 +1242,9 @@ private:
     int targetNetworkId_;
     int lastSignalLevel_;
     std::string targetRoamBssid;
+    /* The bssid roamed to, recorded when arp check fails after a roaming connection event in
+     * ApLinkedState or ApRoamingState. Used for one silent reconnect when dhcp times out in GetIpState. */
+    std::string roamArpDhcpReconnectBssid_;
     int currentTpType;
     bool enableSignalPoll;
     bool isRoam;

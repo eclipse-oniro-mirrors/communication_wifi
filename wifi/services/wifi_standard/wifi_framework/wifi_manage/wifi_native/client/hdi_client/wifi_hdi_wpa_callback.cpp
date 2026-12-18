@@ -93,6 +93,25 @@ int32_t OnEventDisconnected(struct IWpaCallback *self,
         cbk.onWpaSsidWrongKey(bssid);
         OHOS::Wifi::WriteAuthFailHiSysEvent("WRONG_PSWD", reasonCode);
     }
+    bool isEap = false;
+    for (OHOS::Wifi::WifiScanInfo &item : scanResults) {
+        if (strcasecmp(item.bssid.c_str(), szBssid) == 0 &&
+            (item.capabilities.find("EAP") != std::string::npos ||
+            item.capabilities.find("8021X") != std::string::npos)) {
+            isEap = true;
+            break;
+        }
+    }
+    /* EAP network auth failure: AP kicks the sta with 802.1X auth failed(23),
+     * or supplicant gives up locally during the 802.1X auth phase(ASSOCIATED). */
+    if (cbk.onWpaEapAuthFail && isEap && !isPsk &&
+        (reasonCode == Wifi80211ReasonCode::WLAN_REASON_IEEE8021X_AUTH_FAILED ||
+        (locallyGenerated && g_currentWpaStatus == static_cast<int>(OHOS::Wifi::SupplicantState::ASSOCIATED)))) {
+        LOGI("OnEventDisconnected, eap auth failed, reason:%{public}d", reasonCode);
+        std::string bssid = std::string(szBssid);
+        cbk.onWpaEapAuthFail(bssid);
+        OHOS::Wifi::WriteAuthFailHiSysEvent("EAP_AUTH_FAIL", reasonCode);
+    }
     if (cbk.onConnectChanged) {
         cbk.onConnectChanged(HAL_WPA_CB_DISCONNECTED, reasonCode, std::string(szBssid), locallyGenerated);
     }
