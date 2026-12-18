@@ -809,7 +809,10 @@ public:
      * @param portalState - portal authentication state, valid range: 0 to MAX_PORTAL_STATE
      * @return ErrCode - operation result
      */
-    virtual ErrCode SetPortalInfo(const std::string &apInfo, int portalState) = 0;
+    virtual ErrCode SetPortalInfo(const std::string &apInfo, int portalState)
+    {
+        return WIFI_OPT_NOT_SUPPORTED;
+    }
 };
 }  // namespace Wifi
 }  // namespace OHOS
