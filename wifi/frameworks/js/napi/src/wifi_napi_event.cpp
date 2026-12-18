@@ -685,13 +685,15 @@ napi_value OffP2pServiceDiscovery(napi_env env, napi_callback_info cbinfo)
     napi_value argv[1] = {0};
     napi_get_cb_info(env, cbinfo, &argc, argv, nullptr, nullptr);
 
+    napi_valuetype handler = napi_undefined;
     if (argc >= requireArgcWithCb) {
-        napi_valuetype handler = napi_undefined;
         napi_typeof(env, argv[0], &handler);
-        if (handler != napi_function) {
+        if (handler != napi_function && handler != napi_null) {
             WIFI_LOGE("argv != napi_function");
             WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM, SYSCAP_WIFI_P2P);
         }
+    }
+    if (argc >= requireArgcWithCb && handler != napi_null) {
         EventRegister::GetInstance().Unregister(env, EVENT_P2P_SERVICE_DISCOVERY, argv[0], true);
     } else {
         EventRegister::GetInstance().Unregister(env, EVENT_P2P_SERVICE_DISCOVERY, nullptr, true);
