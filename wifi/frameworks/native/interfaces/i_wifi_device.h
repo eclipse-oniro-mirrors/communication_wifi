@@ -805,6 +805,15 @@ public:
     {
         return WIFI_OPT_NOT_SUPPORTED;
     }
+
+    /**
+     * @Description set portal info of the connected ap
+     *
+     * @param apInfo - portal ap info string, hotspot SSID
+     * @param portalState - portal authentication state, valid range: 0 to MAX_PORTAL_STATE
+     * @return ErrCode - operation result
+     */
+    virtual ErrCode SetPortalInfo(const std::string &apInfo, int portalState) = 0;
 };
 }  // namespace Wifi
 }  // namespace OHOS

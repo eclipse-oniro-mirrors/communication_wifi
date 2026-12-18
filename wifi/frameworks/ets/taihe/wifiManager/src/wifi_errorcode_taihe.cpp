@@ -49,6 +49,7 @@ std::map<int32_t, int32_t> WifiIdlErrorCode::errCodeMap_ = {
     { ErrCode::WIFI_OPT_USER_DOES_NOT_RESPOND, WifiTaiheErrCode::WIFI_ERRCODE_USER_DOES_NOT_RESPOND },
     { ErrCode::WIFI_OPT_USER_REFUSE_THE_ACTION, WifiTaiheErrCode::WIFI_ERRCODE_USER_REFUSE_THE_ACTION },
     { ErrCode::WIFI_OPT_INVALID_PARAM_NEW, WifiTaiheErrCode::WIFI_ERRCODE_PARAM_VALIDATION_FAILED },
+    { ErrCode::WIFI_OPT_APP_NOT_FOREGROUND, WifiTaiheErrCode::WIFI_ERRCODE_APP_NOT_FOREGROUND },
 };
 
 std::map<int32_t, std::string> WifiIdlErrorCode::errMsgMap_ {
@@ -76,6 +77,7 @@ std::map<int32_t, std::string> WifiIdlErrorCode::errMsgMap_ {
     { ErrCode::WIFI_OPT_USER_DOES_NOT_RESPOND, "The user does not respond." },
     { ErrCode::WIFI_OPT_USER_REFUSE_THE_ACTION, "The user refused the action." },
     { ErrCode::WIFI_OPT_INVALID_PARAM_NEW, "Parameter validation failed." },
+    { ErrCode::WIFI_OPT_APP_NOT_FOREGROUND, "The app is not running in the foreground." },
 };
 
 int32_t WifiIdlErrorCode::GetErrCode(const int32_t errCodeIn, const int32_t sysCap = 0)

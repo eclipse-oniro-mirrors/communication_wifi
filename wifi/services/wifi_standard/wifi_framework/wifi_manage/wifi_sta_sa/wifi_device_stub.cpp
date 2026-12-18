@@ -228,6 +228,8 @@ void WifiDeviceStub::InitHandleMap()
         uint32_t code, MessageParcel &data, MessageParcel &reply) {
         OnDisconnectFromCandidateConfig(code, data, reply);
     };
+    handleFuncMap[static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_SET_PORTAL_INFO)] = [this](
+        uint32_t code, MessageParcel &data, MessageParcel &reply) { OnSetPortalInfo(code, data, reply); };
     handleFuncMap[static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_CONNECT2_TO)] = [this](uint32_t code,
         MessageParcel &data, MessageParcel &reply) { OnConnect2To(code, data, reply); };
     handleFuncMap[static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_RECONNECT)] = [this](uint32_t code,
@@ -1443,6 +1445,17 @@ void WifiDeviceStub::OnStartPortalCertification(uint32_t code, MessageParcel &da
 {
     WIFI_LOGD("run %{public}s code %{public}u, datasize %{public}zu", __func__, code, data.GetRawDataSize());
     ErrCode ret = StartPortalCertification();
+    reply.WriteInt32(0);
+    reply.WriteInt32(ret);
+    return;
+}
+
+void WifiDeviceStub::OnSetPortalInfo(uint32_t code, MessageParcel &data, MessageParcel &reply)
+{
+    WIFI_LOGD("run %{public}s code %{public}u, datasize %{public}zu", __func__, code, data.GetRawDataSize());
+    std::string apInfo = data.ReadString();
+    int portalState = data.ReadInt32();
+    ErrCode ret = SetPortalInfo(apInfo, portalState);
     reply.WriteInt32(0);
     reply.WriteInt32(ret);
     return;

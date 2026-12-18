@@ -481,6 +481,13 @@ ErrCode WifiDeviceImpl::StartPortalCertification()
     return client_->StartPortalCertification();
 }
 
+ErrCode WifiDeviceImpl::SetPortalInfo(const std::string &apInfo, int portalState)
+{
+    std::lock_guard<std::mutex> lock(mutex_);
+    RETURN_IF_FAIL(GetWifiDeviceProxy());
+    return client_->SetPortalInfo(apInfo, portalState);
+}
+
 bool WifiDeviceImpl::SetLowLatencyMode(bool enabled)
 {
     std::lock_guard<std::mutex> lock(mutex_);

@@ -48,6 +48,7 @@
 #include "wifi_randommac_helper.h"
 #include "block_connect_service.h"
 #include "wifi_hisysevent.h"
+#include "wifi_device.h"
 #ifdef WIFI_EXCEPTION_RECORD_ENABLE
 #include "wifi_exception_record_utils.h"
 #endif
@@ -2267,6 +2268,29 @@ ErrCode WifiDeviceServiceImpl::StartPortalCertification()
     }
 
     return pService->StartPortalCertification();
+}
+
+ErrCode WifiDeviceServiceImpl::SetPortalInfo(const std::string &apInfo, int portalState)
+{
+    if (WifiPermissionUtils::VerifySetWifiInfoPermission() == PERMISSION_DENIED) {
+        WIFI_LOGE("SetPortalInfo:VerifySetWifiInfoPermission PERMISSION_DENIED!");
+        return WIFI_OPT_PERMISSION_DENIED;
+    }
+    if (portalState < 0 || portalState > MAX_PORTAL_STATE) {
+        WIFI_LOGE("SetPortalInfo: portalState %{public}d is invalid!", portalState);
+        return WIFI_OPT_INVALID_PARAM_NEW;
+    }
+    /* check the caller's uid is a foreground app */
+    int uid = 0;
+    if (CheckCallingUid(uid) != WIFI_OPT_SUCCESS) {
+        if (!IsWifiBrokerProcess(uid)) {
+            WIFI_LOGE("SetPortalInfo: the app is not running in the foreground!");
+            return WIFI_OPT_APP_NOT_FOREGROUND;
+        }
+    }
+    WIFI_LOGI("SetPortalInfo, apInfo:%{public}s, portalState:%{public}d",
+        SsidAnonymize(apInfo).c_str(), portalState);
+    return WIFI_OPT_SUCCESS;
 }
 
 ErrCode WifiDeviceServiceImpl::FactoryReset()

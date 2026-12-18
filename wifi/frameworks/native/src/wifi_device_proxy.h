@@ -473,6 +473,15 @@ public:
     ErrCode StartPortalCertification() override;
 
     /**
+     * @Description set portal info of the connected ap
+     *
+     * @param apInfo - portal ap info string
+     * @param portalState - portal authentication state
+     * @return ErrCode - operation result
+     */
+    ErrCode SetPortalInfo(const std::string &apInfo, int portalState) override;
+
+    /**
      * @Description  disable auto join.
      *
      * @param conditionName autoJoinDisabled condition.

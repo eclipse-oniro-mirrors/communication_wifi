@@ -48,6 +48,7 @@ static std::map<int32_t, int32_t> errCodeMap = {
     { ErrCode::WIFI_OPT_USER_REFUSE_THE_ACTION, WifiNapiErrCode::WIFI_ERRCODE_USER_REFUSE_THE_ACTION },
     { ErrCode::WIFI_OPT_INVALID_PARAM_NEW, WifiNapiErrCode::WIFI_ERRCODE_PARAM_VALIDATION_FAILED },
     { ErrCode::WIFI_OPT_CONFIG_COUNT_EXCEED_LIMIT, WifiNapiErrCode::WIFI_ERRCODE_OPERATION_FAILED },
+    { ErrCode::WIFI_OPT_APP_NOT_FOREGROUND, WifiNapiErrCode::WIFI_ERRCODE_APP_NOT_FOREGROUND },
 };
 
 static std::map<int32_t, std::string> napiErrMsgMap {
@@ -76,6 +77,7 @@ static std::map<int32_t, std::string> napiErrMsgMap {
     { ErrCode::WIFI_OPT_USER_REFUSE_THE_ACTION, "The user refused the action." },
     { ErrCode::WIFI_OPT_INVALID_PARAM_NEW, "Parameter validation failed." },
     { ErrCode::WIFI_OPT_CONFIG_COUNT_EXCEED_LIMIT, "Config count exceed limit." },
+    { ErrCode::WIFI_OPT_APP_NOT_FOREGROUND, "The app is not running in the foreground." },
 };
 
 static napi_value NapiGetUndefined(const napi_env &env)

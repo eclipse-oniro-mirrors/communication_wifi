@@ -75,6 +75,7 @@ napi_value Get5GHzChannelList(napi_env env, napi_callback_info info);
 napi_value SetScanOnlyAvailable(napi_env env, napi_callback_info info);
 napi_value GetScanOnlyAvailable(napi_env env, napi_callback_info info);
 napi_value StartPortalCertification(napi_env env, napi_callback_info info);
+napi_value SetPortalInfo(napi_env env, napi_callback_info info);
 napi_value GetWifiProtect(napi_env env, napi_callback_info info);
 napi_value PutWifiProtect(napi_env env, napi_callback_info info);
 napi_value FactoryReset(napi_env env, napi_callback_info info);
