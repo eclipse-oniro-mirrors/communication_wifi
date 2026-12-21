@@ -23,6 +23,8 @@
 
 namespace OHOS {
 namespace Wifi {
+/* Maximum length of the apInfo string reported by setPortalInfo. Valid length range: [1, MAX_PORTAL_AP_INFO_LEN]. */
+constexpr size_t MAX_PORTAL_AP_INFO_LEN = 100;
 class WifiDevice {
 public:
     static std::shared_ptr<WifiDevice> GetInstance(int systemAbilityId, int instId = 0);
@@ -803,7 +805,7 @@ public:
     /**
      * @Description set portal info of the connected ap
      *
-     * @param apInfo - portal ap info string, hotspot SSID (a string can be appended for special requirements)
+     * @param apInfo - portal ap info string, valid length range: 1 to MAX_PORTAL_AP_INFO_LEN
      * @param portalState - portal authentication state, valid range: must be greater than or equal to 0
      * @return ErrCode - operation result
      */

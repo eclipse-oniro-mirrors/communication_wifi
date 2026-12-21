@@ -809,6 +809,11 @@ void StartPortalCertification()
 
 void SetPortalInfo(::taihe::string_view apInfo, int32_t portalState)
 {
+    std::string apInfoStr = static_cast<std::string>(apInfo);
+    if (apInfoStr.empty() || apInfoStr.size() > MAX_PORTAL_AP_INFO_LEN) {
+        WifiIdlErrorCode::TaiheSetBusinessError(__FUNCTION__, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
+        return;
+    }
     if (portalState < 0) {
         WifiIdlErrorCode::TaiheSetBusinessError(__FUNCTION__, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
         return;
@@ -817,7 +822,7 @@ void SetPortalInfo(::taihe::string_view apInfo, int32_t portalState)
         WifiIdlErrorCode::TaiheSetBusinessError(__FUNCTION__, WIFI_OPT_FAILED, SYSCAP_WIFI_STA);
         return;
     }
-    ErrCode ret = g_wifiDevicePtr->SetPortalInfo(static_cast<std::string>(apInfo), portalState);
+    ErrCode ret = g_wifiDevicePtr->SetPortalInfo(apInfoStr, portalState);
     if (ret != WIFI_OPT_SUCCESS) {
         WifiIdlErrorCode::TaiheSetBusinessError(__FUNCTION__, ret, SYSCAP_WIFI_STA);
     }

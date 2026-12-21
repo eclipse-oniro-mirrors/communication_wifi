@@ -2198,6 +2198,9 @@ NO_SANITIZE("cfi") napi_value SetPortalInfo(napi_env env, napi_callback_info inf
     if (!JsToString(env, argv[0], apInfo)) {
         WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
     }
+    if (apInfo.empty() || apInfo.size() > MAX_PORTAL_AP_INFO_LEN) {
+        WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
+    }
     napi_valuetype valueType;
     napi_typeof(env, argv[1], &valueType);
     if (valueType != napi_number) {

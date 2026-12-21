@@ -809,7 +809,7 @@ public:
     /**
      * @Description set portal info of the connected ap
      *
-     * @param apInfo - portal ap info string, hotspot SSID
+     * @param apInfo - portal ap info string, valid length range: 1 to MAX_PORTAL_AP_INFO_LEN
      * @param portalState - portal authentication state, valid range: must be greater than or equal to 0
      * @return ErrCode - operation result
      */
