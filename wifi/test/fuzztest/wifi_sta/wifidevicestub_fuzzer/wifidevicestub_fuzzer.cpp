@@ -782,6 +782,20 @@ void OnStartPortalCertificationFuzzTest()
     OnRemoteRequest(static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_START_PORTAL_CERTIF), datas);
 }
 
+void OnSetPortalInfoFuzzTest()
+{
+    MessageParcel datas;
+    if (!datas.WriteInterfaceToken(FORMMGR_INTERFACE_TOKEN)) {
+        LOGE("WriteInterfaceToken failed!");
+        return;
+    }
+    std::string tmpBuffer = FDP->ConsumeBytesAsString(NUM_BYTES);
+    int32_t tmpInt = FDP->ConsumeIntegral<int32_t>();
+    datas.WriteString(tmpBuffer);
+    datas.WriteInt32(tmpInt);
+    OnRemoteRequest(static_cast<uint32_t>(DevInterfaceCode::WIFI_SVR_CMD_SET_PORTAL_INFO), datas);
+}
+
 void OnGetChangeDeviceConfigFuzzTest()
 {
     MessageParcel datas;
@@ -1656,6 +1670,7 @@ void WifiDeviceFuzzTestPart3()
 {
     OHOS::Wifi::OnSetWifiRestrictedListFuzzTest();
     OHOS::Wifi::OnSetWifiRestrictedListInvalidFuzzTest();
+    OHOS::Wifi::OnSetPortalInfoFuzzTest();
 }
 
 /* Fuzzer entry point */

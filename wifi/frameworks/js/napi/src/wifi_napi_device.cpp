@@ -2182,6 +2182,39 @@ NO_SANITIZE("cfi") napi_value StartPortalCertification(napi_env env, napi_callba
     return result;
 }
 
+NO_SANITIZE("cfi") napi_value SetPortalInfo(napi_env env, napi_callback_info info)
+{
+    TRACE_FUNC_CALL;
+    WIFI_NAPI_ASSERT(env, wifiDevicePtr != nullptr, WIFI_OPT_FAILED, SYSCAP_WIFI_STA);
+    size_t argc = 2;
+    napi_value argv[2];
+    napi_value thisVar = nullptr;
+    void *data = nullptr;
+    NAPI_CALL(env, napi_get_cb_info(env, info, &argc, argv, &thisVar, &data));
+    if (argc < 2) {
+        WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
+    }
+    std::string apInfo;
+    if (!JsToString(env, argv[0], apInfo)) {
+        WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
+    }
+    if (apInfo.empty() || apInfo.size() > MAX_PORTAL_AP_INFO_LEN) {
+        WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
+    }
+    napi_valuetype valueType;
+    napi_typeof(env, argv[1], &valueType);
+    if (valueType != napi_number) {
+        WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
+    }
+    int32_t portalState = -1;
+    napi_get_value_int32(env, argv[1], &portalState);
+    if (portalState < 0) {
+        WIFI_NAPI_RETURN_NUM_CODE(env, false, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
+    }
+    ErrCode ret = wifiDevicePtr->SetPortalInfo(apInfo, portalState);
+    WIFI_NAPI_RETURN_NUM_CODE(env, ret == WIFI_OPT_SUCCESS, ret, SYSCAP_WIFI_STA);
+}
+
 NO_SANITIZE("cfi") napi_value SetScanOnlyAvailable(napi_env env, napi_callback_info info)
 {
     WIFI_LOGI("wifi napi In SetScanOnlyAvailable");

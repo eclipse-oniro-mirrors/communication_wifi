@@ -511,6 +511,7 @@ function GetHotspotBlockList(): Array<StationInfo>;
 function SetDeviceName(devName: String): void;
 function EnableHiLinkHandshake(isHiLinkEnable: bool, bssid: String, config: WifiDeviceConfig): void;
 function StartPortalCertification(): void;
+function SetPortalInfo(apInfo: String, portalState: i32): void;
 function DeletePersistentGroup(netId: i32): void;
 function DisableNetwork(netId: i32): void;
 function UpdateNetwork(config: WifiDeviceConfig): i32;

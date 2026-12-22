@@ -40,6 +40,7 @@ enum WifiTaiheErrCode {
     WIFI_ERRCODE_USER_DOES_NOT_RESPOND = 1005, /* user does not respond */
     WIFI_ERRCODE_USER_REFUSE_THE_ACTION = 1006, /* user refuse the action */
     WIFI_ERRCODE_PARAM_VALIDATION_FAILED = 1007, /* parameter validation failed */
+    WIFI_ERRCODE_APP_NOT_FOREGROUND = 1008, /* the app is not running in the foreground */
 };
 
 class WifiIdlErrorCode {

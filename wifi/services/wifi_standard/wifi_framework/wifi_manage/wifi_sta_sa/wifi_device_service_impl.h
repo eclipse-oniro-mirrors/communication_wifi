@@ -183,6 +183,8 @@ public:
 
     ErrCode StartPortalCertification() override;
 
+    ErrCode SetPortalInfo(const std::string &apInfo, int portalState) override;
+
     static void SaBasicDump(std::string& result);
 
     ErrCode GetChangeDeviceConfig(ConfigChange& value, WifiDeviceConfig &config) override;

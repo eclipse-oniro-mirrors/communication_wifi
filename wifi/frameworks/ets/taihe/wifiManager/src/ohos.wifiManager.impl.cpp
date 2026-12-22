@@ -17,7 +17,6 @@
 #include "ohos.wifiManager.impl.hpp"
 #include "taihe/runtime.hpp"
 #include "stdexcept"
-
 #include "define.h"
 #include "wifi_utils_taihe.h"
 #include "wifi_callback_taihe.h"
@@ -803,6 +802,27 @@ void StartPortalCertification()
         return;
     }
     ErrCode ret = g_wifiDevicePtr->StartPortalCertification();
+    if (ret != WIFI_OPT_SUCCESS) {
+        WifiIdlErrorCode::TaiheSetBusinessError(__FUNCTION__, ret, SYSCAP_WIFI_STA);
+    }
+}
+
+void SetPortalInfo(::taihe::string_view apInfo, int32_t portalState)
+{
+    std::string apInfoStr = static_cast<std::string>(apInfo);
+    if (apInfoStr.empty() || apInfoStr.size() > MAX_PORTAL_AP_INFO_LEN) {
+        WifiIdlErrorCode::TaiheSetBusinessError(__FUNCTION__, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
+        return;
+    }
+    if (portalState < 0) {
+        WifiIdlErrorCode::TaiheSetBusinessError(__FUNCTION__, WIFI_OPT_INVALID_PARAM_NEW, SYSCAP_WIFI_STA);
+        return;
+    }
+    if (g_wifiDevicePtr == nullptr) {
+        WifiIdlErrorCode::TaiheSetBusinessError(__FUNCTION__, WIFI_OPT_FAILED, SYSCAP_WIFI_STA);
+        return;
+    }
+    ErrCode ret = g_wifiDevicePtr->SetPortalInfo(apInfoStr, portalState);
     if (ret != WIFI_OPT_SUCCESS) {
         WifiIdlErrorCode::TaiheSetBusinessError(__FUNCTION__, ret, SYSCAP_WIFI_STA);
     }
@@ -2126,6 +2146,7 @@ TH_EXPORT_CPP_API_GetHotspotBlockList(GetHotspotBlockList);
 TH_EXPORT_CPP_API_SetDeviceName(SetDeviceName);
 TH_EXPORT_CPP_API_EnableHiLinkHandshake(EnableHiLinkHandshake);
 TH_EXPORT_CPP_API_StartPortalCertification(StartPortalCertification);
+TH_EXPORT_CPP_API_SetPortalInfo(SetPortalInfo);
 TH_EXPORT_CPP_API_DeletePersistentGroup(DeletePersistentGroup);
 TH_EXPORT_CPP_API_DisableNetwork(DisableNetwork);
 TH_EXPORT_CPP_API_UpdateNetwork(UpdateNetwork);

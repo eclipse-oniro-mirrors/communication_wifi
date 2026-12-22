@@ -88,6 +88,7 @@ private:
     void OnGet5GHzChannelList(uint32_t code, MessageParcel &data, MessageParcel &reply);
     void OnGetAvailableFreqsByScanBand(uint32_t code, MessageParcel &data, MessageParcel &reply);
     void OnStartPortalCertification(uint32_t code, MessageParcel &data, MessageParcel &reply);
+    void OnSetPortalInfo(uint32_t code, MessageParcel &data, MessageParcel &reply);
     void OnGetDisconnectedReason(uint32_t code, MessageParcel &data, MessageParcel &reply);
     void OnSetFrozenApp(uint32_t code, MessageParcel& data, MessageParcel& reply);
     void OnResetAllFrozenApp(uint32_t code, MessageParcel& data, MessageParcel& reply);

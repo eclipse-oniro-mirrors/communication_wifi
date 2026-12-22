@@ -128,6 +128,9 @@ enum class  DevInterfaceCode {
     /* Get available frequencies by scan band type */
     WIFI_SVR_CMD_GET_AVAILABLE_FREQS_BY_SCANBAND = 0x1064,
 
+    /* set portal info: apInfo + portal state */
+    WIFI_SVR_CMD_SET_PORTAL_INFO = 0x1065,
+
     /* 以下CALL BACK类code，不需要进行权限校验 */
     WIFI_CBK_CMD_STATE_CHANGE = 0x3000,         /* STA state change event */
     WIFI_CBK_CMD_CONNECTION_CHANGE = 0x3001,    /* STA connection state change event */

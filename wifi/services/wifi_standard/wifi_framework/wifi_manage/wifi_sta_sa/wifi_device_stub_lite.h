@@ -33,6 +33,11 @@ public:
 
     virtual int OnRemoteRequest(uint32_t code, IpcIo *req, IpcIo *reply);
 
+    ErrCode SetPortalInfo(const std::string &apInfo, int portalState) override
+    {
+        return WIFI_OPT_NOT_SUPPORTED;
+    }
+
 private:
     void InitHandleMap();
     void InitHandleMapEx(void);
