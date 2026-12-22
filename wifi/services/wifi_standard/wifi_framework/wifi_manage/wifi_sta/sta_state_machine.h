@@ -18,6 +18,7 @@
 #include <regex.h>
 #include <sys/types.h>
 #include <fstream>
+#include <memory>
 #include <vector>
 #include <shared_mutex>
 #include "wifi_internal_msg.h"
@@ -74,6 +75,7 @@ constexpr int CMD_LINK_SWITCH_DETECT_TIMEOUT = 0x07;
 constexpr int CMD_NO_INTERNET_TIMEOUT = 0x08;
 constexpr int CMD_IPV6_DELAY_TIMEOUT = 0x09;
 constexpr int CMD_AP_RECONN_TIMEOUT_CHECK = 0x11;
+constexpr int CMD_CANDIDATE_SCAN_POLL = 0x12;
 
 constexpr int STA_NETWORK_CONNECTTING_DELAY = 20 * 1000;
 constexpr int STA_SIGNAL_POLL_DELAY = 3 * 1000;
@@ -239,6 +241,48 @@ public:
         bool NotExistInScanList(WifiDeviceConfig &config);
         void DealHiddenSsidConnectMiss(int networkId);
         StaStateMachine *pStaStateMachine;
+    };
+
+    /**
+     * @Description : Pre-connect scan state for app-initiated candidate reconnect.
+     */
+    class CandidateScanState : public State {
+    public:
+        explicit CandidateScanState(StaStateMachine *staStateMachine);
+        ~CandidateScanState() override;
+        void GoInState() override;
+        void GoOutState() override;
+        bool ExecuteStateMsg(InternalMessagePtr msg) override;
+        bool TryStart(int networkId, const std::string &bssid, int connTriggerMode);
+
+    private:
+        FRIEND_GTEST(StaStateMachine);
+        struct CandidateScanContext {
+            int networkId = INVALID_NETWORK_ID;
+            int connTriggerMode = NETWORK_SELECTED_BY_UNKNOWN;
+            std::string targetBssid;
+            int historyFrequency = 0;
+            int currentFrequency = 0;
+            bool fullScan = false;
+            bool hasBaselineInfo = false;
+            int64_t baselineTimestamp = -1;
+            int baselineFrequency = 0;
+            int64_t scanStartTimeUs = 0;
+            int64_t deadlineUs = 0;
+        };
+        void StartHistoryScan();
+        void StartScan(int scanFrequency, int timeoutMs, bool fullScan);
+        void HandleScanRequestFailed();
+        void ProcessScanPoll();
+        void OnScanTimeout();
+        void FinishConnect(const std::string &bssid);
+        void ClearUserSelectBssid();
+        void UpdateCandidateFrequency(const WifiScanInfo &scanInfo);
+        bool FindTargetScanInfo(WifiScanInfo &scanInfo) const;
+        bool IsScanResultFresh(const WifiScanInfo &scanInfo) const;
+        StaStateMachine *pStaStateMachine;
+        std::unique_ptr<CandidateScanContext> context_;
+        bool active_ = false;
     };
 
     /**
@@ -724,6 +768,7 @@ private:
      * @Return success: WIFI_OPT_SUCCESS  fail: WIFI_OPT_FAILED
      */
     ErrCode StartConnectToNetwork(int networkId, const std::string &bssid, int connTriggerMode);
+    bool TryStartCandidateScan(int networkId, const std::string &bssid, int connTriggerMode);
 
 #ifdef FEATURE_VAP_CSA_FOLLOW
     /**
@@ -1247,6 +1292,7 @@ private:
     DhcpClientReport dhcpClientReport_;
     ClosedState *pClosedState;
     InitState *pInitState;
+    CandidateScanState *pCandidateScanState;
     LinkState *pLinkState;
     SeparatedState *pSeparatedState;
     ApLinkingState *pApLinkingState;

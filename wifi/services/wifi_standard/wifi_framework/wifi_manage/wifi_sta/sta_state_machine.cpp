@@ -88,6 +88,9 @@ constexpr int MAX_CHLOAD = 800;
 constexpr int MAX_CHANNEL_LOAD = 1000;
 constexpr int PRE_ROAM_SCAN_WAIT_TIME_MS = 100;
 constexpr int HIDDEN_SSID_SCAN_WAIT_TIME_MS = 2000;
+constexpr int CANDIDATE_HISTORY_SCAN_WAIT_MS = 500;
+constexpr int CANDIDATE_FULL_SCAN_WAIT_MS = 3000;
+constexpr int CANDIDATE_SCAN_POLL_INTERVAL_MS = 50;
 #ifdef FEATURE_WIFI_MDM_RESTRICTED_SUPPORT
 /* SecurityGuard 安全事件：WiFi 拦截事件，ID 由安全事件规范分配（0x03xxxxxx 段） */
 constexpr int64_t WIFI_INTERCEPTED_EVENT_ID = 0x03000100;
@@ -215,7 +218,7 @@ StaStateMachine::StaStateMachine(int instId)
       lastTimestamp(0), autoPullBrowserFlag(true), portalState(PortalState::UNCHECKED), detectNum(0),
       portalExpiredDetectCount(0), mIsWifiInternetCHRFlag(false), networkStatusHistoryInserted(false),
       pDhcpResultNotify(nullptr), pClosedState(nullptr), pInitState(nullptr),
-      pLinkState(nullptr), pSeparatedState(nullptr), pApLinkingState(nullptr),
+      pCandidateScanState(nullptr), pLinkState(nullptr), pSeparatedState(nullptr), pApLinkingState(nullptr),
       pApLinkedState(nullptr), pGetIpState(nullptr),
       pLinkedState(nullptr), pApRoamingState(nullptr), mLastConnectNetId(INVALID_NETWORK_ID),
       mConnectFailedCnt(0)
@@ -229,6 +232,7 @@ StaStateMachine::~StaStateMachine()
     StopHandlerThread();
     ParsePointer(pClosedState);
     ParsePointer(pInitState);
+    ParsePointer(pCandidateScanState);
     ParsePointer(pLinkState);
     ParsePointer(pSeparatedState);
     ParsePointer(pApLinkingState);
@@ -307,6 +311,8 @@ ErrCode StaStateMachine::InitStaStates()
     tmpErrNumber = JudgmentEmpty(pClosedState);
     pInitState = new (std::nothrow) InitState(this);
     tmpErrNumber = JudgmentEmpty(pInitState);
+    pCandidateScanState = new (std::nothrow) CandidateScanState(this);
+    tmpErrNumber += JudgmentEmpty(pCandidateScanState);
     pLinkState = new (std::nothrow) LinkState(this);
     tmpErrNumber += JudgmentEmpty(pLinkState);
     pSeparatedState = new (std::nothrow) SeparatedState(this);
@@ -336,6 +342,7 @@ void StaStateMachine::BuildStateTree()
 {
     StatePlus(pClosedState, nullptr); //father state to handle enable/disable
     StatePlus(pInitState, pClosedState); //father state to handle common event
+    StatePlus(pCandidateScanState, pInitState); //pre-connect candidate scan state
     StatePlus(pLinkState, pInitState);  //father state to handle link
     StatePlus(pSeparatedState, pInitState); //disconnect state
     StatePlus(pApLinkingState, pLinkState); //L2 connecting
@@ -856,6 +863,9 @@ void StaStateMachine::InitState::StartConnectEvent(InternalMessagePtr msg)
         WIFI_LOGI("notify enhance service quit dual_wlan mode");
     }
 #endif
+    if (pStaStateMachine->TryStartCandidateScan(networkId, bssid, connTriggerMode)) {
+        return;
+    }
     if (pStaStateMachine->StartConnectToNetwork(networkId, bssid, connTriggerMode) != WIFI_OPT_SUCCESS) {
         WIFI_LOGE("Connect to network failed: %{public}d.\n", networkId);
         pStaStateMachine->SaveLinkstate(ConnState::DISCONNECTED, DetailedState::FAILED);
@@ -934,6 +944,344 @@ bool StaStateMachine::InitState::NotExistInScanList(WifiDeviceConfig &config)
         }
     }
     return true;
+}
+
+/* --------------------------- state machine Candidate Scan State ------------------------------ */
+StaStateMachine::CandidateScanState::CandidateScanState(StaStateMachine *staStateMachine)
+    : State("CandidateScanState"), pStaStateMachine(staStateMachine)
+{}
+
+StaStateMachine::CandidateScanState::~CandidateScanState()
+{}
+
+void StaStateMachine::CandidateScanState::GoInState()
+{
+    WIFI_LOGI("CandidateScanState GoInState function. m_instId=%{public}d", pStaStateMachine->m_instId);
+    if (context_ == nullptr) {
+        WIFI_LOGE("candidate scan context is null, abort candidate scan");
+        pStaStateMachine->SwitchState(pStaStateMachine->pInitState);
+        return;
+    }
+    active_ = true;
+    StartHistoryScan();
+}
+
+void StaStateMachine::CandidateScanState::GoOutState()
+{
+    WIFI_LOGI("CandidateScanState GoOutState function. m_instId=%{public}d", pStaStateMachine->m_instId);
+    active_ = false;
+    pStaStateMachine->StopTimer(CMD_CANDIDATE_SCAN_POLL);
+    context_.reset();
+}
+
+bool StaStateMachine::CandidateScanState::ExecuteStateMsg(InternalMessagePtr msg)
+{
+    if (msg == nullptr) {
+        return false;
+    }
+    WIFI_LOGD("CandidateScanState-msgCode=%{public}d received. m_instId=%{public}d",
+        msg->GetMessageName(), pStaStateMachine->m_instId);
+    bool ret = NOT_EXECUTED;
+    switch (msg->GetMessageName()) {
+        case CMD_CANDIDATE_SCAN_POLL: {
+            ret = EXECUTED;
+            ProcessScanPoll();
+            break;
+        }
+        case WIFI_SVR_CMD_STA_CONNECT_NETWORK:
+        case WIFI_SVR_CMD_STA_CONNECT_SAVED_NETWORK: {
+            if (msg->GetParam2() != NETWORK_SELECTED_BY_USER) {
+                WIFI_LOGI("ignore auto connect request during candidate scan, triggerMode=%{public}d",
+                    msg->GetParam2());
+                ret = EXECUTED;
+                break;
+            }
+            WIFI_LOGI("new user connect request during candidate scan, cancel current scan");
+            pStaStateMachine->StopTimer(CMD_CANDIDATE_SCAN_POLL);
+            context_.reset();
+            break;
+        }
+        case WIFI_SVR_CMD_STA_DISCONNECT: {
+            ret = EXECUTED;
+            WIFI_LOGI("candidate scan canceled by disconnect before connect");
+            pStaStateMachine->StopTimer(CMD_CANDIDATE_SCAN_POLL);
+            context_.reset();
+            pStaStateMachine->SwitchState(pStaStateMachine->pInitState);
+            break;
+        }
+        case WIFI_SVR_CMD_STA_DISABLE_STA: {
+            WIFI_LOGI("candidate scan canceled by disable");
+            pStaStateMachine->StopTimer(CMD_CANDIDATE_SCAN_POLL);
+            context_.reset();
+            break;
+        }
+        default:
+            break;
+    }
+    return ret;
+}
+
+bool StaStateMachine::CandidateScanState::TryStart(int networkId, const std::string &bssid,
+    int connTriggerMode)
+{
+    if (pStaStateMachine->m_instId != INSTID_WLAN0 ||
+        connTriggerMode != NETWORK_SELECTED_BY_USER || !bssid.empty()) {
+        return false;
+    }
+    WifiDeviceConfig deviceConfig;
+    if (WifiSettings::GetInstance().GetDeviceConfig(networkId, deviceConfig,
+        pStaStateMachine->m_instId) != 0) {
+        return false;
+    }
+    if (deviceConfig.uid <= 0 || deviceConfig.isShared || deviceConfig.bssid.empty() ||
+        deviceConfig.frequency <= 0) {
+        return false;
+    }
+    // An explicit user-selected BSSID must keep the original UserSelect flow.
+    if (!deviceConfig.userSelectBssid.empty() &&
+        strcasecmp(deviceConfig.userSelectBssid.c_str(), deviceConfig.bssid.c_str()) != 0) {
+        WIFI_LOGI("candidate scan skip, user selected bssid=%{public}s differs from configured bssid=%{public}s",
+            MacAnonymize(deviceConfig.userSelectBssid).c_str(), MacAnonymize(deviceConfig.bssid).c_str());
+        return false;
+    }
+    auto context = std::make_unique<CandidateScanContext>();
+    context->networkId = networkId;
+    context->connTriggerMode = connTriggerMode;
+    context->targetBssid = deviceConfig.bssid;
+    context->historyFrequency = deviceConfig.frequency;
+    context_ = std::move(context);
+    if (active_) {
+        StartHistoryScan();
+    } else {
+        pStaStateMachine->SwitchState(this);
+    }
+    return true;
+}
+
+void StaStateMachine::CandidateScanState::StartHistoryScan()
+{
+    if (context_ == nullptr) {
+        return;
+    }
+    StartScan(context_->historyFrequency, CANDIDATE_HISTORY_SCAN_WAIT_MS, false);
+}
+
+void StaStateMachine::CandidateScanState::StartScan(int scanFrequency, int timeoutMs, bool fullScan)
+{
+    if (context_ == nullptr) {
+        return;
+    }
+    pStaStateMachine->StopTimer(CMD_CANDIDATE_SCAN_POLL);
+    CandidateScanContext *context = context_.get();
+    context->fullScan = fullScan;
+    context->currentFrequency = scanFrequency;
+    WifiScanInfo baselineInfo;
+    context->hasBaselineInfo = FindTargetScanInfo(baselineInfo);
+    if (context->hasBaselineInfo) {
+        context->baselineTimestamp = baselineInfo.timestamp;
+        context->baselineFrequency = baselineInfo.frequency;
+    }
+    context->scanStartTimeUs = GetElapsedMicrosecondsSinceBoot();
+    context->deadlineUs = context->scanStartTimeUs + static_cast<int64_t>(timeoutMs) * MSEC;
+    IScanService *pScanService = WifiServiceManager::GetInstance().GetScanServiceInst(
+        pStaStateMachine->m_instId);
+    if (pScanService == nullptr) {
+        WIFI_LOGE("candidate scan failed, scan service is null, instId=%{public}d",
+            pStaStateMachine->m_instId);
+        HandleScanRequestFailed();
+        return;
+    }
+    WifiScanParams params;
+    if (scanFrequency > 0) {
+        params.freqs.push_back(scanFrequency);
+    } else {
+        params.band = SCAN_BAND_BOTH_WITH_DFS;
+    }
+    WIFI_LOGI("candidate scan start, networkId=%{public}d, bssid=%{public}s, freq=%{public}d",
+        context->networkId, MacAnonymize(context->targetBssid).c_str(), scanFrequency);
+    // Reuse the internal fast-reconnect scan path; it is not a periodic SYSTEMTIMER scan.
+    if (pScanService->ScanWithParam(params, true, ScanType::SCAN_TYPE_FAST_RECONNECT) != WIFI_OPT_SUCCESS) {
+        WIFI_LOGE("candidate scan request failed, networkId=%{public}d, freq=%{public}d",
+            context->networkId, scanFrequency);
+        HandleScanRequestFailed();
+        return;
+    }
+    pStaStateMachine->StartTimer(CMD_CANDIDATE_SCAN_POLL, CANDIDATE_SCAN_POLL_INTERVAL_MS);
+}
+
+void StaStateMachine::CandidateScanState::HandleScanRequestFailed()
+{
+    if (context_ == nullptr) {
+        return;
+    }
+    if (!context_->fullScan) {
+        WIFI_LOGI("candidate history scan request failed, start full scan, networkId=%{public}d, freq=%{public}d",
+            context_->networkId, context_->historyFrequency);
+        StartScan(0, CANDIDATE_FULL_SCAN_WAIT_MS, true);
+        return;
+    }
+    WIFI_LOGI("candidate scan request failed, fallback to original connect flow");
+    FinishConnect("");
+}
+
+void StaStateMachine::CandidateScanState::ProcessScanPoll()
+{
+    if (context_ == nullptr) {
+        return;
+    }
+    WifiScanInfo scanInfo;
+    if (FindTargetScanInfo(scanInfo) && IsScanResultFresh(scanInfo)) {
+        WIFI_LOGI("candidate scan hit, networkId=%{public}d, bssid=%{public}s, frequency=%{public}d, rssi=%{public}d",
+            context_->networkId, MacAnonymize(context_->targetBssid).c_str(), scanInfo.frequency, scanInfo.rssi);
+        UpdateCandidateFrequency(scanInfo);
+        std::string targetBssid = context_->targetBssid;
+        FinishConnect(targetBssid);
+        return;
+    }
+    if (GetElapsedMicrosecondsSinceBoot() >= context_->deadlineUs) {
+        OnScanTimeout();
+        return;
+    }
+    pStaStateMachine->StartTimer(CMD_CANDIDATE_SCAN_POLL, CANDIDATE_SCAN_POLL_INTERVAL_MS);
+}
+
+void StaStateMachine::CandidateScanState::OnScanTimeout()
+{
+    if (context_ == nullptr) {
+        return;
+    }
+    WIFI_LOGI("candidate scan miss, networkId=%{public}d, bssid=%{public}s, freq=%{public}d",
+        context_->networkId, MacAnonymize(context_->targetBssid).c_str(), context_->currentFrequency);
+    if (!context_->fullScan) {
+        WIFI_LOGI("candidate history scan miss, start full scan, networkId=%{public}d, freq=%{public}d",
+            context_->networkId, context_->historyFrequency);
+        StartScan(0, CANDIDATE_FULL_SCAN_WAIT_MS, true);
+        return;
+    }
+    WIFI_LOGI("candidate scan miss, fallback to original connect flow");
+    FinishConnect("");
+}
+
+void StaStateMachine::CandidateScanState::FinishConnect(const std::string &bssid)
+{
+    if (context_ == nullptr) {
+        return;
+    }
+    int networkId = context_->networkId;
+    int connTriggerMode = context_->connTriggerMode;
+    pStaStateMachine->StopTimer(CMD_CANDIDATE_SCAN_POLL);
+    // Hit path skips UserSelectConnectToNetwork, so replicate its userSelectBssid cleanup.
+    if (!bssid.empty()) {
+        ClearUserSelectBssid();
+    }
+    if (pStaStateMachine->StartConnectToNetwork(networkId, bssid, connTriggerMode) != WIFI_OPT_SUCCESS) {
+        WIFI_LOGE("Connect to network failed: %{public}d.", networkId);
+        pStaStateMachine->SaveLinkstate(ConnState::DISCONNECTED, DetailedState::FAILED);
+        pStaStateMachine->InvokeOnStaConnChanged(OperateResState::CONNECT_ENABLE_NETWORK_FAILED,
+            pStaStateMachine->linkedInfo);
+        pStaStateMachine->SwitchState(pStaStateMachine->pSeparatedState);
+        return;
+    }
+    pStaStateMachine->SwitchState(pStaStateMachine->pApLinkingState);
+}
+
+void StaStateMachine::CandidateScanState::ClearUserSelectBssid()
+{
+    if (context_ == nullptr) {
+        return;
+    }
+    WifiDeviceConfig config;
+    if (WifiSettings::GetInstance().GetDeviceConfig(context_->networkId, config,
+        pStaStateMachine->m_instId) != 0) {
+        WIFI_LOGE("candidate clear userSelectBssid, GetDeviceConfig failed, networkId=%{public}d",
+            context_->networkId);
+        return;
+    }
+    if (config.userSelectBssid.empty()) {
+        return;
+    }
+    config.userSelectBssid.clear();
+    int ret = WifiSettings::GetInstance().AddDeviceConfig(config);
+    if (ret < 0) {
+        WIFI_LOGE("candidate clear userSelectBssid, AddDeviceConfig failed, networkId=%{public}d",
+            config.networkId);
+        return;
+    }
+    int syncRet = WifiSettings::GetInstance().SyncDeviceConfig();
+    if (syncRet != 0) {
+        WIFI_LOGE("candidate clear userSelectBssid, SyncDeviceConfig failed, ret=%{public}d", syncRet);
+    }
+}
+
+void StaStateMachine::CandidateScanState::UpdateCandidateFrequency(const WifiScanInfo &scanInfo)
+{
+    if (context_ == nullptr || scanInfo.frequency <= 0) {
+        return;
+    }
+    WifiDeviceConfig config;
+    if (WifiSettings::GetInstance().GetDeviceConfig(context_->networkId, config,
+        pStaStateMachine->m_instId) != 0) {
+        WIFI_LOGE("candidate update frequency, GetDeviceConfig failed, networkId=%{public}d",
+            context_->networkId);
+        return;
+    }
+    int newBand = config.band;
+    int newChannel = config.channel;
+    if (scanInfo.frequency >= FREQ_2G_MIN && scanInfo.frequency <= FREQ_2G_MAX) {
+        newBand = static_cast<int>(BandType::BAND_2GHZ);
+        newChannel = (scanInfo.frequency - FREQ_2G_MIN) / CENTER_FREQ_DIFF + CHANNEL_2G_MIN;
+    } else if (scanInfo.frequency == CHANNEL_14_FREQ) {
+        newBand = static_cast<int>(BandType::BAND_2GHZ);
+        newChannel = CHANNEL_14;
+    } else if (scanInfo.frequency >= FREQ_5G_MIN && scanInfo.frequency <= FREQ_5G_MAX) {
+        newBand = static_cast<int>(BandType::BAND_5GHZ);
+        newChannel = (scanInfo.frequency - FREQ_5G_MIN) / CENTER_FREQ_DIFF + CHANNEL_5G_MIN;
+    }
+    if (config.frequency == scanInfo.frequency && config.band == newBand && config.channel == newChannel) {
+        return;
+    }
+    int oldFrequency = config.frequency;
+    config.frequency = scanInfo.frequency;
+    config.band = newBand;
+    config.channel = newChannel;
+    int ret = WifiSettings::GetInstance().AddDeviceConfig(config);
+    if (ret < 0) {
+        WIFI_LOGE("candidate update frequency, AddDeviceConfig failed, networkId=%{public}d",
+            config.networkId);
+        return;
+    }
+    int syncRet = WifiSettings::GetInstance().SyncDeviceConfig();
+    if (syncRet != 0) {
+        WIFI_LOGE("candidate update frequency, SyncDeviceConfig failed, ret=%{public}d", syncRet);
+    }
+    WIFI_LOGI("candidate networkId=%{public}d frequency updated %{public}d -> %{public}d",
+        config.networkId, oldFrequency, scanInfo.frequency);
+}
+
+bool StaStateMachine::CandidateScanState::FindTargetScanInfo(WifiScanInfo &scanInfo) const
+{
+    if (context_ == nullptr) {
+        return false;
+    }
+    std::vector<WifiScanInfo> scanInfoList;
+    WifiConfigCenter::GetInstance().GetWifiScanConfig()->GetScanInfoListInner(scanInfoList);
+    for (const auto &info : scanInfoList) {
+        if (strcasecmp(info.bssid.c_str(), context_->targetBssid.c_str()) == 0) {
+            scanInfo = info;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool StaStateMachine::CandidateScanState::IsScanResultFresh(const WifiScanInfo &scanInfo) const
+{
+    if (context_ == nullptr || !context_->hasBaselineInfo) {
+        return true;
+    }
+    return scanInfo.timestamp != context_->baselineTimestamp ||
+        scanInfo.frequency != context_->baselineFrequency ||
+        scanInfo.timestamp >= context_->scanStartTimeUs;
 }
 
 /* --------------------------- state machine link State ------------------------------ */
@@ -5741,6 +6089,12 @@ void StaStateMachine::UserSelectConnectToNetwork(WifiDeviceConfig& deviceConfig,
     WifiSettings::GetInstance().AddDeviceConfig(deviceConfig);
     WifiSettings::GetInstance().SyncDeviceConfig();
     return;
+}
+
+bool StaStateMachine::TryStartCandidateScan(int networkId, const std::string &bssid, int connTriggerMode)
+{
+    return pCandidateScanState != nullptr &&
+        pCandidateScanState->TryStart(networkId, bssid, connTriggerMode);
 }
 
 ErrCode StaStateMachine::StartConnectToNetwork(int networkId, const std::string & bssid, int connTriggerMode)

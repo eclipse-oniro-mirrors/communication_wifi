@@ -43,6 +43,7 @@ using ::testing::AtLeast;
 using ::testing::DoAll;
 using ::testing::Eq;
 using ::testing::Return;
+using ::testing::SaveArg;
 using ::testing::SetArgReferee;
 using ::testing::StrEq;
 using ::testing::TypedEq;
@@ -4667,5 +4668,130 @@ HWTEST_F(StaStateMachineTest, ReportMdmRestrictedEventDifferentTypeNotSuppressed
     EXPECT_GT(pStaStateMachine->lastMdmReportTime_, marker);
 }
 #endif
+
+HWTEST_F(StaStateMachineTest, CandidateScanStateTryStartRejectsIneligibleConfigTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pCandidateScanState;
+    ASSERT_NE(state, nullptr);
+    EXPECT_FALSE(state->TryStart(201, "aa:bb:cc:dd:ee:ff", NETWORK_SELECTED_BY_USER));
+    EXPECT_FALSE(state->TryStart(202, "", NETWORK_SELECTED_BY_AUTO));
+    pStaStateMachine->m_instId = INSTID_WLAN1;
+    EXPECT_FALSE(state->TryStart(203, "", NETWORK_SELECTED_BY_USER));
+    pStaStateMachine->m_instId = INSTID_WLAN0;
+
+    WifiDeviceConfig badUid;
+    badUid.uid = WIFI_INVALID_UID;
+    badUid.isShared = false;
+    badUid.bssid = "aa:bb:cc:dd:ee:ff";
+    badUid.frequency = 2447;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(204), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(badUid), Return(0)));
+    EXPECT_FALSE(state->TryStart(204, "", NETWORK_SELECTED_BY_USER));
+
+    WifiDeviceConfig emptyBssid;
+    emptyBssid.uid = 1000;
+    emptyBssid.isShared = false;
+    emptyBssid.frequency = 2447;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(205), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(emptyBssid), Return(0)));
+    EXPECT_FALSE(state->TryStart(205, "", NETWORK_SELECTED_BY_USER));
+
+    WifiDeviceConfig zeroFreq;
+    zeroFreq.uid = 1000;
+    zeroFreq.isShared = false;
+    zeroFreq.bssid = "aa:bb:cc:dd:ee:ff";
+    zeroFreq.frequency = 0;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(206), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(zeroFreq), Return(0)));
+    EXPECT_FALSE(state->TryStart(206, "", NETWORK_SELECTED_BY_USER));
+
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(207), _, _)).WillOnce(Return(1));
+    EXPECT_FALSE(state->TryStart(207, "", NETWORK_SELECTED_BY_USER));
+}
+
+HWTEST_F(StaStateMachineTest, CandidateScanStateTryStartRejectsRestrictedConfigTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pCandidateScanState;
+    ASSERT_NE(state, nullptr);
+
+    WifiDeviceConfig sharedConfig;
+    sharedConfig.uid = 1000;
+    sharedConfig.isShared = true;
+    sharedConfig.bssid = "aa:bb:cc:dd:ee:ff";
+    sharedConfig.frequency = 2447;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(208), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(sharedConfig), Return(0)));
+    EXPECT_FALSE(state->TryStart(208, "", NETWORK_SELECTED_BY_USER));
+
+    WifiDeviceConfig zeroUid;
+    zeroUid.uid = 0;
+    zeroUid.isShared = false;
+    zeroUid.bssid = "aa:bb:cc:dd:ee:ff";
+    zeroUid.frequency = 2447;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(209), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(zeroUid), Return(0)));
+    EXPECT_FALSE(state->TryStart(209, "", NETWORK_SELECTED_BY_USER));
+
+    WifiDeviceConfig differentUserSelect;
+    differentUserSelect.uid = 1000;
+    differentUserSelect.isShared = false;
+    differentUserSelect.bssid = "aa:bb:cc:dd:ee:ff";
+    differentUserSelect.userSelectBssid = "11:22:33:44:55:66";
+    differentUserSelect.frequency = 2447;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(210), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(differentUserSelect), Return(0)));
+    EXPECT_FALSE(state->TryStart(210, "", NETWORK_SELECTED_BY_USER));
+}
+
+HWTEST_F(StaStateMachineTest, CandidateScanStateFreshnessUsesBaselineTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pCandidateScanState;
+    ASSERT_NE(state, nullptr);
+    state->context_ = std::make_unique<StaStateMachine::CandidateScanState::CandidateScanContext>();
+    auto *context = state->context_.get();
+    WifiScanInfo scanInfo;
+    scanInfo.frequency = 2447;
+    scanInfo.timestamp = 100;
+
+    context->hasBaselineInfo = false;
+    EXPECT_TRUE(state->IsScanResultFresh(scanInfo));
+
+    context->hasBaselineInfo = true;
+    context->baselineTimestamp = 100;
+    context->baselineFrequency = 2447;
+    context->scanStartTimeUs = 1000;
+    EXPECT_FALSE(state->IsScanResultFresh(scanInfo));
+
+    scanInfo.timestamp = 1001;
+    EXPECT_TRUE(state->IsScanResultFresh(scanInfo));
+
+    scanInfo.timestamp = 500;
+    scanInfo.frequency = 5220;
+    EXPECT_TRUE(state->IsScanResultFresh(scanInfo));
+    state->context_.reset();
+}
+
+HWTEST_F(StaStateMachineTest, CandidateScanStateClearsUserSelectBssidOnHitTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pCandidateScanState;
+    ASSERT_NE(state, nullptr);
+    WifiDeviceConfig stored;
+    stored.networkId = 211;
+    stored.bssid = "aa:bb:cc:dd:ee:ff";
+    stored.userSelectBssid = "11:22:33:44:55:66";
+    WifiDeviceConfig saved;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(211), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(stored), Return(0)));
+    EXPECT_CALL(WifiSettings::GetInstance(), AddDeviceConfig(_))
+        .WillOnce(DoAll(SaveArg<0>(&saved), Return(211)));
+    EXPECT_CALL(WifiSettings::GetInstance(), SyncDeviceConfig()).WillOnce(Return(0));
+
+    state->context_ = std::make_unique<StaStateMachine::CandidateScanState::CandidateScanContext>();
+    state->context_->networkId = 211;
+    state->ClearUserSelectBssid();
+    EXPECT_TRUE(saved.userSelectBssid.empty());
+    state->context_.reset();
+}
+
 } // namespace Wifi
 } // namespace OHOS
