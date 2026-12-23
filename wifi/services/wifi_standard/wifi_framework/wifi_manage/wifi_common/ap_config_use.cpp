@@ -129,13 +129,21 @@ int ApConfigUse::GetBestChannelFor2G() const
 {
     std::vector<int> channels;
     GetApVaildChannel(BandType::BAND_2GHZ, channels);
+    // if Channel2gList is configured, only the configured channels supported by the driver can be selected
+    std::vector<int> configuredChannels = GetPreferredChannelByBand(BandType::BAND_2GHZ);
+    if (!configuredChannels.empty()) {
+        auto isNotConfigured = [&configuredChannels](int channel) {
+            return std::find(configuredChannels.begin(), configuredChannels.end(), channel) == configuredChannels.end();
+        };
+        channels.erase(std::remove_if(channels.begin(), channels.end(), isNotConfigured), channels.end());
+    }
     if (channels.empty()) {
-        WIFI_LOGI("GetBestChannelFor2G is empty");
+        WIFI_LOGW("GetBestChannelFor2G is empty");
         return AP_CHANNEL_INVALID;
     }
 
     // randomly select a channel as the best channel
-    return channels[GetRandomInt(0, channels.size() - 1)];
+    return channels[GetRandomInt(0, static_cast<int>(channels.size()) - 1)];
 }
 
 int ApConfigUse::GetBestChannelFor5G(HotspotConfig &apConfig) const
