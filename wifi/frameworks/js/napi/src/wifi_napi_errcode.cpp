@@ -63,8 +63,11 @@ static std::map<int32_t, std::string> napiErrMsgMap {
     { ErrCode::WIFI_OPT_OPEN_SUCC_WHEN_OPENED, "Operation failed because the service is being opened." },
     { ErrCode::WIFI_OPT_CLOSE_FAIL_WHEN_OPENING, "Operation failed because the service is being opened." },
     { ErrCode::WIFI_OPT_CLOSE_SUCC_WHEN_CLOSED, "Operation failed because the service is being closed." },
-    { ErrCode::WIFI_OPT_STA_NOT_OPENED, "Wi-Fi STA disabled. The Wi-Fi STA service is not running because the Wi-Fi switch is turned off. Please enable Wi-Fi first." },
-    { ErrCode::WIFI_OPT_SCAN_NOT_OPENED, "Operation failed. The Wi-Fi scan service is not running (Wi-Fi is not enabled)." },
+    { ErrCode::WIFI_OPT_STA_NOT_OPENED,
+    "Wi-Fi STA disabled. The Wi-Fi STA service is not running because the Wi-Fi switch is turned off. Please enable "
+    "Wi-Fi first."},
+    { ErrCode::WIFI_OPT_SCAN_NOT_OPENED,
+    "Operation failed. The Wi-Fi scan service is not running (Wi-Fi is not enabled)." },
     { ErrCode::WIFI_OPT_AP_NOT_OPENED, "Ap service is not enabled." },
     { ErrCode::WIFI_OPT_INVALID_CONFIG, "Configuration is invalid." },
     { ErrCode::WIFI_OPT_P2P_NOT_OPENED, "Wi-Fi P2P disabled." },
