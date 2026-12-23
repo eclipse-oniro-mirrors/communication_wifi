@@ -73,7 +73,7 @@ void EnhanceWritePortalStateHiSysEvent(int portalState);
  
 void EnhanceWriteArpInfoHiSysEvent(uint64_t arpRtt, int32_t arpFailedCount, int32_t gatewayCnt = 0);
  
-void EnhanceWriteLinkInfoHiSysEvent(int signalLevel, int rssi, int band, int linkSpeed);
+void EnhanceWriteLinkInfoHiSysEvent(int signalLevel, int rssi, int band, int linkSpeed, const std::string &ifaceName);
  
 void EnhanceWriteConnectTypeHiSysEvent(int connectType, bool isFirstConnect = false);
  

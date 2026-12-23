@@ -284,7 +284,7 @@ void WritePortalStateHiSysEvent(int portalState);
 
 void WriteArpInfoHiSysEvent(uint64_t arpRtt, int32_t arpFailedCount, int32_t gatewayCnt = 0);
 
-void WriteLinkInfoHiSysEvent(int signalLevel, int rssi, int band, int linkSpeed);
+void WriteLinkInfoHiSysEvent(int signalLevel, int rssi, int band, int linkSpeed, const std::string &ifaceName);
 
 void WriteConnectTypeHiSysEvent(const std::string &connectTypeStr);
 
