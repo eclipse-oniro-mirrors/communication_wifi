@@ -344,18 +344,20 @@ void EnhanceWriteArpInfoHiSysEvent(uint64_t arpRtt, int32_t arpFailedCount, int3
     cJSON_Delete(root);
 }
  
-void EnhanceWriteLinkInfoHiSysEvent(int signalLevel, int rssi, int band, int linkSpeed, const std::string &ifaceName)
+void EnhanceWriteLinkInfoHiSysEvent(const WifiApLinkInfo &apLinkInfo, const std::string &ifaceName,
+    int32_t wpa2ToWpa3Count)
 {
     cJSON *root = cJSON_CreateObject();
     if (root == nullptr) {
         WIFI_LOGE("Failed to create cJSON object");
         return;
     }
-    cJSON_AddNumberToObject(root, "LEVEL", signalLevel);
-    cJSON_AddNumberToObject(root, "BAND", band);
-    cJSON_AddNumberToObject(root, "RSSI", rssi);
-    cJSON_AddNumberToObject(root, "LINKSPEED", linkSpeed);
+    cJSON_AddNumberToObject(root, "LEVEL", apLinkInfo.signalLevel);
+    cJSON_AddNumberToObject(root, "BAND", apLinkInfo.band);
+    cJSON_AddNumberToObject(root, "RSSI", apLinkInfo.rssi);
+    cJSON_AddNumberToObject(root, "LINKSPEED", apLinkInfo.linkSpeed);
     cJSON_AddStringToObject(root, "IFACE_NAME", ifaceName.c_str());
+    cJSON_AddNumberToObject(root, "WPA2_TO_WPA3_COUNT", wpa2ToWpa3Count);
 
     char *jsonStr = cJSON_PrintUnformatted(root);
     if (jsonStr == nullptr) {
@@ -363,7 +365,7 @@ void EnhanceWriteLinkInfoHiSysEvent(int signalLevel, int rssi, int band, int lin
         return;
     }
     if (!EnhanceWriteEventIpc("EVENT_LINK_INFO", std::string(jsonStr))) {
-        WriteLinkInfoHiSysEvent(signalLevel, rssi, band, linkSpeed, ifaceName);
+        WriteLinkInfoHiSysEvent(apLinkInfo, ifaceName, wpa2ToWpa3Count);
     }
     free(jsonStr);
     cJSON_Delete(root);
