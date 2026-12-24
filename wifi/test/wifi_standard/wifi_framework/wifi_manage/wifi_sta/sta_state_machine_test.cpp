@@ -2516,12 +2516,12 @@ public:
         return config;
     }
 
-    StaStateMachine::CandidateScanState::CandidateScanContext *SetCandidateContext(
+    StaStateMachine::ConnectWaitState::CandidateScanContext *SetCandidateContext(
         int networkId, const std::string &bssid, int historyFrequency, bool fullScan = false)
     {
-        auto *state = pStaStateMachine->pCandidateScanState;
+        auto *state = pStaStateMachine->pConnectWaitState;
         state->context_ = std::make_unique<
-            StaStateMachine::CandidateScanState::CandidateScanContext>();
+            StaStateMachine::ConnectWaitState::CandidateScanContext>();
         auto *context = state->context_.get();
         context->networkId = networkId;
         context->connTriggerMode = NETWORK_SELECTED_BY_USER;
@@ -4807,9 +4807,9 @@ HWTEST_F(StaStateMachineTest, ReportMdmRestrictedEventDifferentTypeNotSuppressed
 }
 #endif
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateTryStartRejectsIneligibleConfigTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateTryStartRejectsIneligibleConfigTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     EXPECT_FALSE(state->TryStart(201, "aa:bb:cc:dd:ee:ff", NETWORK_SELECTED_BY_USER));
     EXPECT_FALSE(state->TryStart(202, "", NETWORK_SELECTED_BY_AUTO));
@@ -4847,9 +4847,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateTryStartRejectsIneligibleConfigT
     EXPECT_FALSE(state->TryStart(207, "", NETWORK_SELECTED_BY_USER));
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateTryStartRejectsRestrictedConfigTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateTryStartRejectsRestrictedConfigTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
 
     WifiDeviceConfig sharedConfig;
@@ -4881,11 +4881,11 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateTryStartRejectsRestrictedConfigT
     EXPECT_FALSE(state->TryStart(210, "", NETWORK_SELECTED_BY_USER));
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateFreshnessUsesBaselineTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateFreshnessUsesBaselineTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
-    state->context_ = std::make_unique<StaStateMachine::CandidateScanState::CandidateScanContext>();
+    state->context_ = std::make_unique<StaStateMachine::ConnectWaitState::CandidateScanContext>();
     auto *context = state->context_.get();
     WifiScanInfo scanInfo;
     scanInfo.frequency = 2447;
@@ -4909,9 +4909,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateFreshnessUsesBaselineTest, TestS
     state->context_.reset();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateClearsUserSelectBssidOnHitTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateClearsUserSelectBssidOnHitTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     WifiDeviceConfig stored;
     stored.networkId = 211;
@@ -4924,16 +4924,16 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateClearsUserSelectBssidOnHitTest, 
         .WillOnce(DoAll(SaveArg<0>(&saved), Return(211)));
     EXPECT_CALL(WifiSettings::GetInstance(), SyncDeviceConfig()).WillOnce(Return(0));
 
-    state->context_ = std::make_unique<StaStateMachine::CandidateScanState::CandidateScanContext>();
+    state->context_ = std::make_unique<StaStateMachine::ConnectWaitState::CandidateScanContext>();
     state->context_->networkId = 211;
     state->ClearUserSelectBssid();
     EXPECT_TRUE(saved.userSelectBssid.empty());
     state->context_.reset();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateGoInStateStartsHistoryScanTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateGoInStateStartsHistoryScanTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     CandidateFakeScanService fake;
     CandidateScanServiceGuard guard(&fake);
@@ -4954,9 +4954,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateGoInStateStartsHistoryScanTest, 
     EXPECT_EQ(state->context_.get(), nullptr);
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateTryStartRestartsScanWhenActiveTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateTryStartRestartsScanWhenActiveTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     CandidateFakeScanService fake;
     CandidateScanServiceGuard guard(&fake);
@@ -4981,9 +4981,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateTryStartRestartsScanWhenActiveTe
     state->GoOutState();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateTryStartSchedulesSwitchWhenInactiveTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateTryStartSchedulesSwitchWhenInactiveTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     SleepMs(20);
     CandidateFakeScanService fake;
@@ -4999,9 +4999,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateTryStartSchedulesSwitchWhenInact
     EXPECT_EQ(fake.scanCount, 0);
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStatePollMissReschedulesTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStatePollMissReschedulesTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     auto *context = SetCandidateContext(304, "aa:bb:cc:dd:ee:ff", 2447);
     context->deadlineUs = std::numeric_limits<int64_t>::max();
@@ -5017,9 +5017,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStatePollMissReschedulesTest, TestSiz
     state->GoOutState();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStatePollTimeoutStartsFullScanTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStatePollTimeoutStartsFullScanTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     CandidateFakeScanService fake;
     CandidateScanServiceGuard guard(&fake);
@@ -5040,9 +5040,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStatePollTimeoutStartsFullScanTest, T
     state->GoOutState();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateUpdateFrequencyConversionTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateUpdateFrequencyConversionTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     const int networkId = 306;
     SetCandidateContext(networkId, "aa:bb:cc:dd:ee:ff", 2447);
@@ -5067,9 +5067,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateUpdateFrequencyConversionTest, T
     state->context_.reset();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateUpdateFrequencyUnchangedSkipsSaveTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateUpdateFrequencyUnchangedSkipsSaveTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     const int networkId = 307;
     SetCandidateContext(networkId, "aa:bb:cc:dd:ee:ff", 2447);
@@ -5090,9 +5090,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateUpdateFrequencyUnchangedSkipsSav
     state->context_.reset();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateUpdateFrequencySaveFailureTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateUpdateFrequencySaveFailureTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     const int networkId = 308;
     SetCandidateContext(networkId, "aa:bb:cc:dd:ee:ff", 2447);
@@ -5111,9 +5111,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateUpdateFrequencySaveFailureTest, 
     state->context_.reset();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateScanRequestFailureStartsFullScanTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateScanRequestFailureStartsFullScanTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     CandidateFakeScanService fake;
     CandidateScanServiceGuard guard(&fake);
@@ -5130,9 +5130,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateScanRequestFailureStartsFullScan
     state->GoOutState();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateFullScanTimeoutFallsBackTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateFullScanTimeoutFallsBackTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     SetCandidateContext(310, "aa:bb:cc:dd:ee:ff", 2447, true);
     EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(310), _, _))
@@ -5145,9 +5145,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateFullScanTimeoutFallsBackTest, Te
     state->GoOutState();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateFullScanRequestFailureFallsBackTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateFullScanRequestFailureFallsBackTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     SetCandidateContext(311, "aa:bb:cc:dd:ee:ff", 2447, true);
     EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(311), _, _))
@@ -5160,9 +5160,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateFullScanRequestFailureFallsBackT
     state->GoOutState();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateAutoConnectIgnoredTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateAutoConnectIgnoredTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     SetCandidateContext(312, "aa:bb:cc:dd:ee:ff", 2447);
     auto msg = std::make_shared<InternalMessage>();
@@ -5175,9 +5175,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateAutoConnectIgnoredTest, TestSize
     state->GoOutState();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateUserConnectCancelsTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateUserConnectCancelsTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     SetCandidateContext(313, "aa:bb:cc:dd:ee:ff", 2447);
     auto msg = std::make_shared<InternalMessage>();
@@ -5189,9 +5189,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateUserConnectCancelsTest, TestSize
     state->GoOutState();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStateDisconnectAndDisableCleanupTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStateDisconnectAndDisableCleanupTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     SetCandidateContext(314, "aa:bb:cc:dd:ee:ff", 2447);
     auto disconnect = std::make_shared<InternalMessage>();
@@ -5207,9 +5207,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStateDisconnectAndDisableCleanupTest,
     state->GoOutState();
 }
 
-HWTEST_F(StaStateMachineTest, CandidateScanStatePollHitUpdatesFrequencyAndConnectsTest, TestSize.Level1)
+HWTEST_F(StaStateMachineTest, ConnectWaitStatePollHitUpdatesFrequencyAndConnectsTest, TestSize.Level1)
 {
-    auto *state = pStaStateMachine->pCandidateScanState;
+    auto *state = pStaStateMachine->pConnectWaitState;
     ASSERT_NE(state, nullptr);
     const int networkId = 316;
     const std::string targetBssid = "aa:bb:cc:dd:ee:ff";

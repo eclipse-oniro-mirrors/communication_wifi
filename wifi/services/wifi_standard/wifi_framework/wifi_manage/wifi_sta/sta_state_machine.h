@@ -244,12 +244,12 @@ public:
     };
 
     /**
-     * @Description : Pre-connect scan state for app-initiated candidate reconnect.
+     * @Description : Pre-connect wait state, currently used by app-initiated candidate reconnect scan.
      */
-    class CandidateScanState : public State {
+    class ConnectWaitState : public State {
     public:
-        explicit CandidateScanState(StaStateMachine *staStateMachine);
-        ~CandidateScanState() override;
+        explicit ConnectWaitState(StaStateMachine *staStateMachine);
+        ~ConnectWaitState() override;
         void GoInState() override;
         void GoOutState() override;
         bool ExecuteStateMsg(InternalMessagePtr msg) override;
@@ -1292,7 +1292,7 @@ private:
     DhcpClientReport dhcpClientReport_;
     ClosedState *pClosedState;
     InitState *pInitState;
-    CandidateScanState *pCandidateScanState;
+    ConnectWaitState *pConnectWaitState;
     LinkState *pLinkState;
     SeparatedState *pSeparatedState;
     ApLinkingState *pApLinkingState;

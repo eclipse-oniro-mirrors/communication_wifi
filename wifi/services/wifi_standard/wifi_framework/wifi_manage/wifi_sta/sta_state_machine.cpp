@@ -218,7 +218,7 @@ StaStateMachine::StaStateMachine(int instId)
       lastTimestamp(0), autoPullBrowserFlag(true), portalState(PortalState::UNCHECKED), detectNum(0),
       portalExpiredDetectCount(0), mIsWifiInternetCHRFlag(false), networkStatusHistoryInserted(false),
       pDhcpResultNotify(nullptr), pClosedState(nullptr), pInitState(nullptr),
-      pCandidateScanState(nullptr), pLinkState(nullptr), pSeparatedState(nullptr), pApLinkingState(nullptr),
+      pConnectWaitState(nullptr), pLinkState(nullptr), pSeparatedState(nullptr), pApLinkingState(nullptr),
       pApLinkedState(nullptr), pGetIpState(nullptr),
       pLinkedState(nullptr), pApRoamingState(nullptr), mLastConnectNetId(INVALID_NETWORK_ID),
       mConnectFailedCnt(0)
@@ -232,7 +232,7 @@ StaStateMachine::~StaStateMachine()
     StopHandlerThread();
     ParsePointer(pClosedState);
     ParsePointer(pInitState);
-    ParsePointer(pCandidateScanState);
+    ParsePointer(pConnectWaitState);
     ParsePointer(pLinkState);
     ParsePointer(pSeparatedState);
     ParsePointer(pApLinkingState);
@@ -311,8 +311,8 @@ ErrCode StaStateMachine::InitStaStates()
     tmpErrNumber = JudgmentEmpty(pClosedState);
     pInitState = new (std::nothrow) InitState(this);
     tmpErrNumber = JudgmentEmpty(pInitState);
-    pCandidateScanState = new (std::nothrow) CandidateScanState(this);
-    tmpErrNumber += JudgmentEmpty(pCandidateScanState);
+    pConnectWaitState = new (std::nothrow) ConnectWaitState(this);
+    tmpErrNumber += JudgmentEmpty(pConnectWaitState);
     pLinkState = new (std::nothrow) LinkState(this);
     tmpErrNumber += JudgmentEmpty(pLinkState);
     pSeparatedState = new (std::nothrow) SeparatedState(this);
@@ -342,7 +342,7 @@ void StaStateMachine::BuildStateTree()
 {
     StatePlus(pClosedState, nullptr); //father state to handle enable/disable
     StatePlus(pInitState, pClosedState); //father state to handle common event
-    StatePlus(pCandidateScanState, pInitState); //pre-connect candidate scan state
+    StatePlus(pConnectWaitState, pInitState); //pre-connect wait state
     StatePlus(pLinkState, pInitState);  //father state to handle link
     StatePlus(pSeparatedState, pInitState); //disconnect state
     StatePlus(pApLinkingState, pLinkState); //L2 connecting
@@ -947,16 +947,16 @@ bool StaStateMachine::InitState::NotExistInScanList(WifiDeviceConfig &config)
 }
 
 /* --------------------------- state machine Candidate Scan State ------------------------------ */
-StaStateMachine::CandidateScanState::CandidateScanState(StaStateMachine *staStateMachine)
-    : State("CandidateScanState"), pStaStateMachine(staStateMachine)
+StaStateMachine::ConnectWaitState::ConnectWaitState(StaStateMachine *staStateMachine)
+    : State("ConnectWaitState"), pStaStateMachine(staStateMachine)
 {}
 
-StaStateMachine::CandidateScanState::~CandidateScanState()
+StaStateMachine::ConnectWaitState::~ConnectWaitState()
 {}
 
-void StaStateMachine::CandidateScanState::GoInState()
+void StaStateMachine::ConnectWaitState::GoInState()
 {
-    WIFI_LOGI("CandidateScanState GoInState function. m_instId=%{public}d", pStaStateMachine->m_instId);
+    WIFI_LOGI("ConnectWaitState GoInState function. m_instId=%{public}d", pStaStateMachine->m_instId);
     if (context_ == nullptr) {
         WIFI_LOGE("candidate scan context is null, abort candidate scan");
         pStaStateMachine->SwitchState(pStaStateMachine->pInitState);
@@ -966,20 +966,20 @@ void StaStateMachine::CandidateScanState::GoInState()
     StartHistoryScan();
 }
 
-void StaStateMachine::CandidateScanState::GoOutState()
+void StaStateMachine::ConnectWaitState::GoOutState()
 {
-    WIFI_LOGI("CandidateScanState GoOutState function. m_instId=%{public}d", pStaStateMachine->m_instId);
+    WIFI_LOGI("ConnectWaitState GoOutState function. m_instId=%{public}d", pStaStateMachine->m_instId);
     active_ = false;
     pStaStateMachine->StopTimer(CMD_CANDIDATE_SCAN_POLL);
     context_.reset();
 }
 
-bool StaStateMachine::CandidateScanState::ExecuteStateMsg(InternalMessagePtr msg)
+bool StaStateMachine::ConnectWaitState::ExecuteStateMsg(InternalMessagePtr msg)
 {
     if (msg == nullptr) {
         return false;
     }
-    WIFI_LOGD("CandidateScanState-msgCode=%{public}d received. m_instId=%{public}d",
+    WIFI_LOGD("ConnectWaitState-msgCode=%{public}d received. m_instId=%{public}d",
         msg->GetMessageName(), pStaStateMachine->m_instId);
     bool ret = NOT_EXECUTED;
     switch (msg->GetMessageName()) {
@@ -1021,7 +1021,7 @@ bool StaStateMachine::CandidateScanState::ExecuteStateMsg(InternalMessagePtr msg
     return ret;
 }
 
-bool StaStateMachine::CandidateScanState::TryStart(int networkId, const std::string &bssid,
+bool StaStateMachine::ConnectWaitState::TryStart(int networkId, const std::string &bssid,
     int connTriggerMode)
 {
     if (pStaStateMachine->m_instId != INSTID_WLAN0 ||
@@ -1058,7 +1058,7 @@ bool StaStateMachine::CandidateScanState::TryStart(int networkId, const std::str
     return true;
 }
 
-void StaStateMachine::CandidateScanState::StartHistoryScan()
+void StaStateMachine::ConnectWaitState::StartHistoryScan()
 {
     if (context_ == nullptr) {
         return;
@@ -1066,7 +1066,7 @@ void StaStateMachine::CandidateScanState::StartHistoryScan()
     StartScan(context_->historyFrequency, CANDIDATE_HISTORY_SCAN_WAIT_MS, false);
 }
 
-void StaStateMachine::CandidateScanState::StartScan(int scanFrequency, int timeoutMs, bool fullScan)
+void StaStateMachine::ConnectWaitState::StartScan(int scanFrequency, int timeoutMs, bool fullScan)
 {
     if (context_ == nullptr) {
         return;
@@ -1109,7 +1109,7 @@ void StaStateMachine::CandidateScanState::StartScan(int scanFrequency, int timeo
     pStaStateMachine->StartTimer(CMD_CANDIDATE_SCAN_POLL, CANDIDATE_SCAN_POLL_INTERVAL_MS);
 }
 
-void StaStateMachine::CandidateScanState::HandleScanRequestFailed()
+void StaStateMachine::ConnectWaitState::HandleScanRequestFailed()
 {
     if (context_ == nullptr) {
         return;
@@ -1124,7 +1124,7 @@ void StaStateMachine::CandidateScanState::HandleScanRequestFailed()
     FinishConnect("");
 }
 
-void StaStateMachine::CandidateScanState::ProcessScanPoll()
+void StaStateMachine::ConnectWaitState::ProcessScanPoll()
 {
     if (context_ == nullptr) {
         return;
@@ -1145,7 +1145,7 @@ void StaStateMachine::CandidateScanState::ProcessScanPoll()
     pStaStateMachine->StartTimer(CMD_CANDIDATE_SCAN_POLL, CANDIDATE_SCAN_POLL_INTERVAL_MS);
 }
 
-void StaStateMachine::CandidateScanState::OnScanTimeout()
+void StaStateMachine::ConnectWaitState::OnScanTimeout()
 {
     if (context_ == nullptr) {
         return;
@@ -1162,7 +1162,7 @@ void StaStateMachine::CandidateScanState::OnScanTimeout()
     FinishConnect("");
 }
 
-void StaStateMachine::CandidateScanState::FinishConnect(const std::string &bssid)
+void StaStateMachine::ConnectWaitState::FinishConnect(const std::string &bssid)
 {
     if (context_ == nullptr) {
         return;
@@ -1185,7 +1185,7 @@ void StaStateMachine::CandidateScanState::FinishConnect(const std::string &bssid
     pStaStateMachine->SwitchState(pStaStateMachine->pApLinkingState);
 }
 
-void StaStateMachine::CandidateScanState::ClearUserSelectBssid()
+void StaStateMachine::ConnectWaitState::ClearUserSelectBssid()
 {
     if (context_ == nullptr) {
         return;
@@ -1213,7 +1213,7 @@ void StaStateMachine::CandidateScanState::ClearUserSelectBssid()
     }
 }
 
-void StaStateMachine::CandidateScanState::UpdateCandidateFrequency(const WifiScanInfo &scanInfo)
+void StaStateMachine::ConnectWaitState::UpdateCandidateFrequency(const WifiScanInfo &scanInfo)
 {
     if (context_ == nullptr || scanInfo.frequency <= 0) {
         return;
@@ -1258,7 +1258,7 @@ void StaStateMachine::CandidateScanState::UpdateCandidateFrequency(const WifiSca
         config.networkId, oldFrequency, scanInfo.frequency);
 }
 
-bool StaStateMachine::CandidateScanState::FindTargetScanInfo(WifiScanInfo &scanInfo) const
+bool StaStateMachine::ConnectWaitState::FindTargetScanInfo(WifiScanInfo &scanInfo) const
 {
     if (context_ == nullptr) {
         return false;
@@ -1274,7 +1274,7 @@ bool StaStateMachine::CandidateScanState::FindTargetScanInfo(WifiScanInfo &scanI
     return false;
 }
 
-bool StaStateMachine::CandidateScanState::IsScanResultFresh(const WifiScanInfo &scanInfo) const
+bool StaStateMachine::ConnectWaitState::IsScanResultFresh(const WifiScanInfo &scanInfo) const
 {
     if (context_ == nullptr || !context_->hasBaselineInfo) {
         return true;
@@ -6093,8 +6093,8 @@ void StaStateMachine::UserSelectConnectToNetwork(WifiDeviceConfig& deviceConfig,
 
 bool StaStateMachine::TryStartCandidateScan(int networkId, const std::string &bssid, int connTriggerMode)
 {
-    return pCandidateScanState != nullptr &&
-        pCandidateScanState->TryStart(networkId, bssid, connTriggerMode);
+    return pConnectWaitState != nullptr &&
+        pConnectWaitState->TryStart(networkId, bssid, connTriggerMode);
 }
 
 ErrCode StaStateMachine::StartConnectToNetwork(int networkId, const std::string & bssid, int connTriggerMode)
