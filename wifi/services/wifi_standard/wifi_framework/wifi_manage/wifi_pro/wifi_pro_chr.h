@@ -108,6 +108,8 @@ private:
     static constexpr int SIMILAR_BSSID_PREFIX_LEN = 14;
     static constexpr int64_t RTT_DIFF_TIMEOUT_US = 5 * 1000 * 1000; // 5s
     static constexpr const char *macAddrAllZero = "00:00:00:00:00:00";
+    void RecordGatewayMacInfo(IpInfo &ipInfo, WifiLinkedInfo &linkedInfo, std::string &gatewayIp,
+        const std::string &lastSsid);
     void DoOneArp(IpInfo &ipInfo, std::string &gatewayIp, std::string &ifaceName);
     bool IsSimilarBssid(std::string &bssid1, std::string &bssid2);
     static void AddStringListField(cJSON *root, const char *key,
@@ -129,9 +131,11 @@ private:
     uint32_t gatewayMacDiffCnt_ = 0;
     uint32_t gatewayMacUnknownCnt_ = 0;
     uint32_t gatewayBssidSimilarCnt_ = 0;
+    uint32_t sameSsidCnt_ = 0;
     std::string lastGatewayIp_;
     std::string lastGatewayMac_;
     std::string lastBssid_;
+    std::string lastSsid_;
     std::map<ReasonNotSwitch, uint32_t> reasonNotSwitchCnt_ = {};
     std::map<WifiProEventResult, uint32_t> selectNetResultCnt_ = {};
     std::map<WifiProEventResult, uint32_t> wifiProResultCnt_ = {};
