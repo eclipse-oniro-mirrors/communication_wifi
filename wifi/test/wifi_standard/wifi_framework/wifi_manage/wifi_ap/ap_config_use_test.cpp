@@ -99,10 +99,24 @@ HWTEST_F(ApConfigUse_Test, GetChannelFromDrvOrXmlByBandTest, TestSize.Level1)
 HWTEST_F(ApConfigUse_Test, GetBestChannelFor2GTest, TestSize.Level1)
 {
     WIFI_LOGI("GetBestChannelFor2GTest enter");
+    m_apConfigUse->m_softapPreferredChannels.clear();
     WifiChannelHelper::GetInstance().mValidFreqs[ScanBandType::SCAN_BAND_24_GHZ] = {2412, 2417, 2422};
     int channel = m_apConfigUse->GetBestChannelFor2G();
     WIFI_LOGI("GetBestChannelFor2GTest channel=%{public}d", channel);
     EXPECT_TRUE(IsValid24GChannel(channel));
+}
+
+HWTEST_F(ApConfigUse_Test, GetBestChannelFor2GWithConfiguredChannelsTest, TestSize.Level1)
+{
+    WIFI_LOGI("GetBestChannelFor2GWithConfiguredChannelsTest enter");
+    // driver reports channel 1/6/11/13, configured channel 11/12, only channel 11 can be selected
+    WifiChannelHelper::GetInstance().mValidFreqs[ScanBandType::SCAN_BAND_24_GHZ] = {2412, 2437, 2462, 2472};
+    m_apConfigUse->m_softapPreferredChannels[BandType::BAND_2GHZ] = {11, 12};
+    EXPECT_EQ(m_apConfigUse->GetBestChannelFor2G(), 11);
+
+    // no intersection between configured and driver channels, return invalid channel
+    m_apConfigUse->m_softapPreferredChannels[BandType::BAND_2GHZ] = {12};
+    EXPECT_EQ(m_apConfigUse->GetBestChannelFor2G(), AP_CHANNEL_INVALID);
 }
 
 HWTEST_F(ApConfigUse_Test, GetBestChannelFor5GTest, TestSize.Level1)
