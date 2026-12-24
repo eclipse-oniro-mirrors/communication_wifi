@@ -5219,7 +5219,9 @@ HWTEST_F(StaStateMachineTest, CandidateScanStatePollHitUpdatesFrequencyAndConnec
     scanInfo.bssid = targetBssid;
     scanInfo.frequency = 5220;
     scanInfo.timestamp = 100;
-    WifiConfigCenter::GetInstance().GetWifiScanConfig()->SaveScanInfoList({scanInfo});
+    std::vector<WifiScanInfo> scanInfos{scanInfo};
+    EXPECT_CALL(*WifiConfigCenter::GetInstance().GetWifiScanConfig(), GetScanInfoListInner(_))
+        .WillRepeatedly(SetArgReferee<0>(scanInfos));
     WifiDeviceConfig config = MakeCandidateConfig(2447);
     config.networkId = networkId;
     WifiDeviceConfig saved;
@@ -5240,8 +5242,6 @@ HWTEST_F(StaStateMachineTest, CandidateScanStatePollHitUpdatesFrequencyAndConnec
     EXPECT_EQ(saved.channel, 44);
     EXPECT_EQ(pStaStateMachine->targetNetworkId_, networkId);
     state->GoOutState();
-    WifiConfigCenter::GetInstance().GetWifiScanConfig()->SaveScanInfoList(
-        std::vector<WifiScanInfo>());
 }
 
 } // namespace Wifi
