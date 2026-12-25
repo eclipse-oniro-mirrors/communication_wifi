@@ -143,10 +143,16 @@ ISelfCureService *WifiServiceManager::GetSelfCureServiceInst(int instId)
 }
 #endif
 
+static IScanService *g_utScanService = nullptr;
+void SetUtScanService(IScanService *service)
+{
+    g_utScanService = service;
+}
+
 IScanService *WifiServiceManager::GetScanServiceInst(int instId)
 {
     WIFI_LOGD("WifiServiceManager::GetScanServiceInst, instId: %{public}d", instId);
-    return nullptr;
+    return g_utScanService;
 }
 
 #ifdef FEATURE_AP_SUPPORT

@@ -14,6 +14,7 @@
  */
 
 #include <gtest/gtest.h>
+#include <limits>
 #include "cJSON.h"
 #include "internal_message.h"
 #include "mock_dhcp_service.h"
@@ -38,12 +39,14 @@
 #include "wifi_telephony_utils.h"
 #include "wifi_battery_utils.h"
 #include "ip_qos_monitor.h"
+#include "mock_candidate_scan_service.h"
 
 using ::testing::_;
 using ::testing::AtLeast;
 using ::testing::DoAll;
 using ::testing::Eq;
 using ::testing::Return;
+using ::testing::SaveArg;
 using ::testing::SetArgReferee;
 using ::testing::StrEq;
 using ::testing::TypedEq;
@@ -89,6 +92,116 @@ static std::string g_errLog;
     {
         g_errLog = msg;
     }
+
+constexpr int CANDIDATE_SCAN_TEST_UID = 1000;
+
+namespace {
+class CandidateFakeScanService : public IScanService {
+public:
+    ErrCode Init() override { return WIFI_OPT_SUCCESS; }
+    ErrCode UnInit() override { return WIFI_OPT_SUCCESS; }
+    ErrCode Scan(bool externFlag, ScanType scanType, int scanStyle) override
+    {
+        (void)externFlag;
+        (void)scanType;
+        (void)scanStyle;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode ScanWithParam(const WifiScanParams &params, bool externFlag, ScanType scanType) override
+    {
+        lastParams = params;
+        lastExternFlag = externFlag;
+        lastScanType = scanType;
+        ++scanCount;
+        return scanResult;
+    }
+    ErrCode DisableScan(bool disable) override
+    {
+        (void)disable;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode StartWifiPnoScan(bool isStartAction, int periodMs, int suspendReason) override
+    {
+        (void)isStartAction;
+        (void)periodMs;
+        (void)suspendReason;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode OnScreenStateChanged(int screenState) override
+    {
+        (void)screenState;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode OnStandbyStateChanged(bool sleeping) override
+    {
+        (void)sleeping;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode OnClientModeStatusChanged(int staStatus, int networkId) override
+    {
+        (void)staStatus;
+        (void)networkId;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode OnAppRunningModeChanged(ScanMode appRunMode) override
+    {
+        (void)appRunMode;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode OnMovingFreezeStateChange() override { return WIFI_OPT_SUCCESS; }
+    ErrCode OnCustomControlStateChanged(int customScene, int customSceneStatus) override
+    {
+        (void)customScene;
+        (void)customSceneStatus;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode OnGetCustomSceneState(std::map<int, time_t> &sceneMap) override
+    {
+        (void)sceneMap;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode OnControlStrategyChanged() override { return WIFI_OPT_SUCCESS; }
+    ErrCode OnAutoConnectStateChanged(bool success) override
+    {
+        (void)success;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode RegisterScanCallbacks(const IScanSerivceCallbacks &callbacks) override
+    {
+        (void)callbacks;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode SetEnhanceService(IEnhanceService *enhanceService) override
+    {
+        (void)enhanceService;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode SetNetworkInterfaceUpDown(bool upDown) override
+    {
+        (void)upDown;
+        return WIFI_OPT_SUCCESS;
+    }
+    ErrCode ResetScanInterval() override { return WIFI_OPT_SUCCESS; }
+
+    int scanCount = 0;
+    ErrCode scanResult = WIFI_OPT_SUCCESS;
+    WifiScanParams lastParams;
+    bool lastExternFlag = false;
+    ScanType lastScanType = ScanType::SCAN_DEFAULT;
+};
+
+struct CandidateScanServiceGuard {
+    explicit CandidateScanServiceGuard(IScanService *service)
+    {
+        SetUtScanService(service);
+    }
+    ~CandidateScanServiceGuard()
+    {
+        SetUtScanService(nullptr);
+    }
+};
+} // namespace
+
 class StaStateMachineTest : public testing::Test {
 public:
     static void SetUpTestCase() {}
@@ -2391,6 +2504,32 @@ public:
         pStaStateMachine->pDhcpResultNotify->isDhcpIpv4Success = true;
         EXPECT_TRUE(pStaStateMachine->pDhcpResultNotify->isDhcpIpv4Success);
         EXPECT_TRUE(pStaStateMachine->pDhcpResultNotify->isDhcpIpv6Success);
+    }
+
+    WifiDeviceConfig MakeCandidateConfig(int frequency = 2447,
+        const std::string &bssid = "aa:bb:cc:dd:ee:ff")
+    {
+        WifiDeviceConfig config;
+        config.uid = CANDIDATE_SCAN_TEST_UID;
+        config.isShared = false;
+        config.bssid = bssid;
+        config.frequency = frequency;
+        return config;
+    }
+
+    StaStateMachine::ConnectWaitState::CandidateScanContext *SetCandidateContext(
+        int networkId, const std::string &bssid, int historyFrequency, bool fullScan = false)
+    {
+        auto *state = pStaStateMachine->pConnectWaitState;
+        state->context_ = std::make_unique<
+            StaStateMachine::ConnectWaitState::CandidateScanContext>();
+        auto *context = state->context_.get();
+        context->networkId = networkId;
+        context->connTriggerMode = NETWORK_SELECTED_BY_USER;
+        context->targetBssid = bssid;
+        context->historyFrequency = historyFrequency;
+        context->fullScan = fullScan;
+        return context;
     }
 };
 HWTEST_F(StaStateMachineTest, HandleInternetAccessChanged_01, TestSize.Level1)
@@ -5032,5 +5171,443 @@ HWTEST_F(StaStateMachineTest, ReportMdmRestrictedEventDifferentTypeNotSuppressed
     EXPECT_GT(pStaStateMachine->lastMdmReportTime_, marker);
 }
 #endif
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateTryStartRejectsIneligibleConfigTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    EXPECT_FALSE(state->TryStart(201, "aa:bb:cc:dd:ee:ff", NETWORK_SELECTED_BY_USER));
+    EXPECT_FALSE(state->TryStart(202, "", NETWORK_SELECTED_BY_AUTO));
+    pStaStateMachine->m_instId = INSTID_WLAN1;
+    EXPECT_FALSE(state->TryStart(203, "", NETWORK_SELECTED_BY_USER));
+    pStaStateMachine->m_instId = INSTID_WLAN0;
+
+    WifiDeviceConfig badUid;
+    badUid.uid = WIFI_INVALID_UID;
+    badUid.isShared = false;
+    badUid.bssid = "aa:bb:cc:dd:ee:ff";
+    badUid.frequency = 2447;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(204), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(badUid), Return(0)));
+    EXPECT_FALSE(state->TryStart(204, "", NETWORK_SELECTED_BY_USER));
+
+    WifiDeviceConfig emptyBssid;
+    emptyBssid.uid = 1000;
+    emptyBssid.isShared = false;
+    emptyBssid.frequency = 2447;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(205), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(emptyBssid), Return(0)));
+    EXPECT_FALSE(state->TryStart(205, "", NETWORK_SELECTED_BY_USER));
+
+    WifiDeviceConfig zeroFreq;
+    zeroFreq.uid = 1000;
+    zeroFreq.isShared = false;
+    zeroFreq.bssid = "aa:bb:cc:dd:ee:ff";
+    zeroFreq.frequency = 0;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(206), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(zeroFreq), Return(0)));
+    EXPECT_FALSE(state->TryStart(206, "", NETWORK_SELECTED_BY_USER));
+
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(207), _, _)).WillOnce(Return(1));
+    EXPECT_FALSE(state->TryStart(207, "", NETWORK_SELECTED_BY_USER));
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateTryStartRejectsRestrictedConfigTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+
+    WifiDeviceConfig sharedConfig;
+    sharedConfig.uid = 1000;
+    sharedConfig.isShared = true;
+    sharedConfig.bssid = "aa:bb:cc:dd:ee:ff";
+    sharedConfig.frequency = 2447;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(208), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(sharedConfig), Return(0)));
+    EXPECT_FALSE(state->TryStart(208, "", NETWORK_SELECTED_BY_USER));
+
+    WifiDeviceConfig zeroUid;
+    zeroUid.uid = 0;
+    zeroUid.isShared = false;
+    zeroUid.bssid = "aa:bb:cc:dd:ee:ff";
+    zeroUid.frequency = 2447;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(209), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(zeroUid), Return(0)));
+    EXPECT_FALSE(state->TryStart(209, "", NETWORK_SELECTED_BY_USER));
+
+    WifiDeviceConfig differentUserSelect;
+    differentUserSelect.uid = 1000;
+    differentUserSelect.isShared = false;
+    differentUserSelect.bssid = "aa:bb:cc:dd:ee:ff";
+    differentUserSelect.userSelectBssid = "11:22:33:44:55:66";
+    differentUserSelect.frequency = 2447;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(210), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(differentUserSelect), Return(0)));
+    EXPECT_FALSE(state->TryStart(210, "", NETWORK_SELECTED_BY_USER));
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateFreshnessUsesBaselineTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    state->context_ = std::make_unique<StaStateMachine::ConnectWaitState::CandidateScanContext>();
+    auto *context = state->context_.get();
+    WifiScanInfo scanInfo;
+    scanInfo.frequency = 2447;
+    scanInfo.timestamp = 100;
+
+    context->hasBaselineInfo = false;
+    EXPECT_TRUE(state->IsScanResultFresh(scanInfo));
+
+    context->hasBaselineInfo = true;
+    context->baselineTimestamp = 100;
+    context->baselineFrequency = 2447;
+    context->scanStartTimeUs = 1000;
+    EXPECT_FALSE(state->IsScanResultFresh(scanInfo));
+
+    scanInfo.timestamp = 1001;
+    EXPECT_TRUE(state->IsScanResultFresh(scanInfo));
+
+    scanInfo.timestamp = 500;
+    scanInfo.frequency = 5220;
+    EXPECT_TRUE(state->IsScanResultFresh(scanInfo));
+    state->context_.reset();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateClearsUserSelectBssidOnHitTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    WifiDeviceConfig stored;
+    stored.networkId = 211;
+    stored.bssid = "aa:bb:cc:dd:ee:ff";
+    stored.userSelectBssid = "11:22:33:44:55:66";
+    WifiDeviceConfig saved;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(211), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(stored), Return(0)));
+    EXPECT_CALL(WifiSettings::GetInstance(), AddDeviceConfig(_))
+        .WillOnce(DoAll(SaveArg<0>(&saved), Return(211)));
+    EXPECT_CALL(WifiSettings::GetInstance(), SyncDeviceConfig()).WillOnce(Return(0));
+
+    state->context_ = std::make_unique<StaStateMachine::ConnectWaitState::CandidateScanContext>();
+    state->context_->networkId = 211;
+    state->ClearUserSelectBssid();
+    EXPECT_TRUE(saved.userSelectBssid.empty());
+    state->context_.reset();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateGoInStateStartsHistoryScanTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    CandidateFakeScanService fake;
+    CandidateScanServiceGuard guard(&fake);
+    auto *context = SetCandidateContext(301, "aa:bb:cc:dd:ee:ff", 2447);
+    context->hasBaselineInfo = false;
+
+    state->GoInState();
+
+    EXPECT_TRUE(state->active_);
+    EXPECT_EQ(fake.scanCount, 1);
+    ASSERT_EQ(fake.lastParams.freqs.size(), 1U);
+    EXPECT_EQ(fake.lastParams.freqs[0], 2447);
+    EXPECT_EQ(static_cast<int>(fake.lastScanType),
+        static_cast<int>(ScanType::SCAN_TYPE_FAST_RECONNECT));
+    EXPECT_TRUE(fake.lastExternFlag);
+    state->GoOutState();
+    EXPECT_FALSE(state->active_);
+    EXPECT_EQ(state->context_.get(), nullptr);
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateTryStartRestartsScanWhenActiveTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    CandidateFakeScanService fake;
+    CandidateScanServiceGuard guard(&fake);
+    WifiDeviceConfig first = MakeCandidateConfig(2447);
+    WifiDeviceConfig second = MakeCandidateConfig(5180);
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(302), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(first), Return(0)))
+        .WillOnce(DoAll(SetArgReferee<1>(second), Return(0)));
+
+    state->active_ = true;
+    EXPECT_TRUE(state->TryStart(302, "", NETWORK_SELECTED_BY_USER));
+    ASSERT_NE(state->context_, nullptr);
+    EXPECT_EQ(state->context_->historyFrequency, 2447);
+    ASSERT_EQ(fake.scanCount, 1);
+    EXPECT_EQ(fake.lastParams.freqs[0], 2447);
+
+    EXPECT_TRUE(state->TryStart(302, "", NETWORK_SELECTED_BY_USER));
+    EXPECT_EQ(state->context_->historyFrequency, 5180);
+    EXPECT_EQ(fake.scanCount, 2);
+    ASSERT_EQ(fake.lastParams.freqs.size(), 1U);
+    EXPECT_EQ(fake.lastParams.freqs[0], 5180);
+    state->GoOutState();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateTryStartSchedulesSwitchWhenInactiveTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    SleepMs(20);
+    CandidateFakeScanService fake;
+    CandidateScanServiceGuard guard(&fake);
+    WifiDeviceConfig config = MakeCandidateConfig(2447);
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(303), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(config), Return(0)));
+
+    state->active_ = false;
+    EXPECT_TRUE(state->TryStart(303, "", NETWORK_SELECTED_BY_USER));
+    ASSERT_NE(state->context_, nullptr);
+    EXPECT_FALSE(state->active_);
+    EXPECT_EQ(fake.scanCount, 0);
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStatePollMissReschedulesTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    auto *context = SetCandidateContext(304, "aa:bb:cc:dd:ee:ff", 2447);
+    context->deadlineUs = std::numeric_limits<int64_t>::max();
+    context->hasBaselineInfo = false;
+    WifiConfigCenter::GetInstance().GetWifiScanConfig()->SaveScanInfoList(
+        std::vector<WifiScanInfo>());
+    auto msg = std::make_shared<InternalMessage>();
+    msg->SetMessageName(CMD_CANDIDATE_SCAN_POLL);
+
+    EXPECT_TRUE(state->ExecuteStateMsg(msg));
+    ASSERT_NE(state->context_.get(), nullptr);
+    EXPECT_FALSE(state->context_->fullScan);
+    state->GoOutState();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStatePollTimeoutStartsFullScanTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    CandidateFakeScanService fake;
+    CandidateScanServiceGuard guard(&fake);
+    auto *context = SetCandidateContext(305, "aa:bb:cc:dd:ee:ff", 2447);
+    context->deadlineUs = 0;
+    context->hasBaselineInfo = false;
+    WifiConfigCenter::GetInstance().GetWifiScanConfig()->SaveScanInfoList(
+        std::vector<WifiScanInfo>());
+
+    state->ProcessScanPoll();
+
+    ASSERT_NE(state->context_.get(), nullptr);
+    EXPECT_TRUE(state->context_->fullScan);
+    EXPECT_EQ(state->context_->currentFrequency, 0);
+    ASSERT_EQ(fake.scanCount, 1);
+    EXPECT_EQ(fake.lastParams.band,
+        static_cast<unsigned int>(SCAN_BAND_BOTH_WITH_DFS));
+    state->GoOutState();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateUpdateFrequencyConversionTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    const int networkId = 306;
+    SetCandidateContext(networkId, "aa:bb:cc:dd:ee:ff", 2447);
+    WifiDeviceConfig config = MakeCandidateConfig(2447);
+    config.networkId = networkId;
+    config.band = static_cast<int>(BandType::BAND_2GHZ);
+    config.channel = 8;
+    WifiDeviceConfig saved;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(networkId), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(config), Return(0)));
+    EXPECT_CALL(WifiSettings::GetInstance(), AddDeviceConfig(_))
+        .WillOnce(DoAll(SaveArg<0>(&saved), Return(networkId)));
+    EXPECT_CALL(WifiSettings::GetInstance(), SyncDeviceConfig()).WillOnce(Return(0));
+    WifiScanInfo scanInfo;
+    scanInfo.frequency = 5220;
+
+    state->UpdateCandidateFrequency(scanInfo);
+
+    EXPECT_EQ(saved.frequency, 5220);
+    EXPECT_EQ(saved.band, static_cast<int>(BandType::BAND_5GHZ));
+    EXPECT_EQ(saved.channel, 44);
+    state->context_.reset();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateUpdateFrequencyUnchangedSkipsSaveTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    const int networkId = 307;
+    SetCandidateContext(networkId, "aa:bb:cc:dd:ee:ff", 2447);
+    WifiDeviceConfig config = MakeCandidateConfig(2447);
+    config.networkId = networkId;
+    config.band = static_cast<int>(BandType::BAND_2GHZ);
+    config.channel = 8;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(networkId), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(config), Return(0)));
+    EXPECT_CALL(WifiSettings::GetInstance(), AddDeviceConfig(_)).Times(0);
+    EXPECT_CALL(WifiSettings::GetInstance(), SyncDeviceConfig()).Times(0);
+    WifiScanInfo scanInfo;
+    scanInfo.frequency = 2447;
+
+    state->UpdateCandidateFrequency(scanInfo);
+
+    EXPECT_NE(state->context_.get(), nullptr);
+    state->context_.reset();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateUpdateFrequencySaveFailureTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    const int networkId = 308;
+    SetCandidateContext(networkId, "aa:bb:cc:dd:ee:ff", 2447);
+    WifiDeviceConfig config = MakeCandidateConfig(2447);
+    config.networkId = networkId;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(networkId), _, _))
+        .WillOnce(DoAll(SetArgReferee<1>(config), Return(0)));
+    EXPECT_CALL(WifiSettings::GetInstance(), AddDeviceConfig(_)).WillOnce(Return(-1));
+    EXPECT_CALL(WifiSettings::GetInstance(), SyncDeviceConfig()).Times(0);
+    WifiScanInfo scanInfo;
+    scanInfo.frequency = 5220;
+
+    state->UpdateCandidateFrequency(scanInfo);
+
+    EXPECT_NE(state->context_.get(), nullptr);
+    state->context_.reset();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateScanRequestFailureStartsFullScanTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    CandidateFakeScanService fake;
+    CandidateScanServiceGuard guard(&fake);
+    auto *context = SetCandidateContext(309, "aa:bb:cc:dd:ee:ff", 2447);
+    context->hasBaselineInfo = false;
+
+    state->HandleScanRequestFailed();
+
+    ASSERT_NE(state->context_.get(), nullptr);
+    EXPECT_TRUE(state->context_->fullScan);
+    ASSERT_EQ(fake.scanCount, 1);
+    EXPECT_EQ(fake.lastParams.band,
+        static_cast<unsigned int>(SCAN_BAND_BOTH_WITH_DFS));
+    state->GoOutState();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateFullScanTimeoutFallsBackTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    SetCandidateContext(310, "aa:bb:cc:dd:ee:ff", 2447, true);
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(310), _, _))
+        .WillRepeatedly(Return(1));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+
+    state->OnScanTimeout();
+
+    EXPECT_NE(state->context_.get(), nullptr);
+    state->GoOutState();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateFullScanRequestFailureFallsBackTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    SetCandidateContext(311, "aa:bb:cc:dd:ee:ff", 2447, true);
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(311), _, _))
+        .WillRepeatedly(Return(1));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+
+    state->HandleScanRequestFailed();
+
+    EXPECT_NE(state->context_.get(), nullptr);
+    state->GoOutState();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateAutoConnectIgnoredTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    SetCandidateContext(312, "aa:bb:cc:dd:ee:ff", 2447);
+    auto msg = std::make_shared<InternalMessage>();
+    msg->SetMessageName(WIFI_SVR_CMD_STA_CONNECT_SAVED_NETWORK);
+    msg->SetParam2(NETWORK_SELECTED_BY_AUTO);
+
+    EXPECT_TRUE(state->ExecuteStateMsg(msg));
+    ASSERT_NE(state->context_.get(), nullptr);
+    EXPECT_EQ(state->context_->networkId, 312);
+    state->GoOutState();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateUserConnectCancelsTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    SetCandidateContext(313, "aa:bb:cc:dd:ee:ff", 2447);
+    auto msg = std::make_shared<InternalMessage>();
+    msg->SetMessageName(WIFI_SVR_CMD_STA_CONNECT_SAVED_NETWORK);
+    msg->SetParam2(NETWORK_SELECTED_BY_USER);
+
+    EXPECT_FALSE(state->ExecuteStateMsg(msg));
+    EXPECT_EQ(state->context_.get(), nullptr);
+    state->GoOutState();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStateDisconnectAndDisableCleanupTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    SetCandidateContext(314, "aa:bb:cc:dd:ee:ff", 2447);
+    auto disconnect = std::make_shared<InternalMessage>();
+    disconnect->SetMessageName(WIFI_SVR_CMD_STA_DISCONNECT);
+    EXPECT_TRUE(state->ExecuteStateMsg(disconnect));
+    EXPECT_EQ(state->context_.get(), nullptr);
+
+    SetCandidateContext(315, "aa:bb:cc:dd:ee:ff", 2447);
+    auto disable = std::make_shared<InternalMessage>();
+    disable->SetMessageName(WIFI_SVR_CMD_STA_DISABLE_STA);
+    EXPECT_FALSE(state->ExecuteStateMsg(disable));
+    EXPECT_EQ(state->context_.get(), nullptr);
+    state->GoOutState();
+}
+
+HWTEST_F(StaStateMachineTest, ConnectWaitStatePollHitUpdatesFrequencyAndConnectsTest, TestSize.Level1)
+{
+    auto *state = pStaStateMachine->pConnectWaitState;
+    ASSERT_NE(state, nullptr);
+    const int networkId = 316;
+    const std::string targetBssid = "aa:bb:cc:dd:ee:ff";
+    auto *context = SetCandidateContext(networkId, targetBssid, 2447);
+    context->hasBaselineInfo = false;
+    WifiScanInfo scanInfo;
+    scanInfo.bssid = targetBssid;
+    scanInfo.frequency = 5220;
+    scanInfo.timestamp = 100;
+    std::vector<WifiScanInfo> scanInfos{scanInfo};
+    EXPECT_CALL(*WifiConfigCenter::GetInstance().GetWifiScanConfig(), GetScanInfoListInner(_))
+        .WillRepeatedly(SetArgReferee<0>(scanInfos));
+    WifiDeviceConfig config = MakeCandidateConfig(2447);
+    config.networkId = networkId;
+    WifiDeviceConfig saved;
+    EXPECT_CALL(WifiSettings::GetInstance(), GetDeviceConfig(Eq(networkId), _, _))
+        .WillRepeatedly(DoAll(SetArgReferee<1>(config), Return(0)));
+    EXPECT_CALL(WifiSettings::GetInstance(), AddDeviceConfig(_))
+        .WillOnce(DoAll(SaveArg<0>(&saved), Return(networkId)))
+        .WillRepeatedly(Return(networkId));
+    EXPECT_CALL(WifiSettings::GetInstance(), SyncDeviceConfig()).WillRepeatedly(Return(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), GetScanInfoList(_)).Times(AtLeast(0));
+    EXPECT_CALL(WifiConfigCenter::GetInstance(), SetWifiState(_, _)).Times(AtLeast(0));
+    EXPECT_CALL(WifiManager::GetInstance(), DealStaConnChanged(_, _, _)).Times(AtLeast(0));
+
+    state->ProcessScanPoll();
+
+    EXPECT_EQ(saved.frequency, 5220);
+    EXPECT_EQ(saved.band, static_cast<int>(BandType::BAND_5GHZ));
+    EXPECT_EQ(saved.channel, 44);
+    EXPECT_EQ(pStaStateMachine->targetNetworkId_, networkId);
+    state->GoOutState();
+}
+
 } // namespace Wifi
 } // namespace OHOS
