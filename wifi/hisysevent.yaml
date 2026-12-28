@@ -251,3 +251,10 @@ WIFIENCRY_OR_DECRY_FAIL:
   SSID: {type: STRING, desc: network name}
   ENCRYKEYMANAGEMENT: {type: STRING, desc: ENCRY type}
   ENCRYEVENTMODULE: {type: INT32, desc: moudle name}
+
+WIFI_CONFIG_ENCRYPTION_ERR_INFO:
+  __BASE: {type: FAULT, level: MINOR, desc: WIFI CONFIG STORE ENCRYPTION ERROR INFO, preserve: true}
+  ENCRY_EVENT_SSID: {type: STRING, desc: encry event ssid}
+  ENCRY_EVENT_MODULE: {type: INT32, desc: encry event module}
+  ENCRY_KEY_MANAGEMENT: {type: STRING, desc: encry key management}
+  ENCRY_OR_DECRY_EVENT: {type: INT32, desc: encry or decry event}
