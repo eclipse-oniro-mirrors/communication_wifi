@@ -5343,6 +5343,9 @@ ErrCode StaStateMachine::ConvertDeviceCfg(WifiDeviceConfig &config, std::string&
     if (config.keyMgmt == KEY_MGMT_WPA_PSK || config.keyMgmt == KEY_MGMT_SAE) {
         halDeviceConfig.keyMgmt = GetSuitableKeyMgmtForWpaMixed(config, halDeviceConfig.bssid);
         if (config.keyMgmt != halDeviceConfig.keyMgmt) {
+            if (config.keyMgmt == KEY_MGMT_WPA_PSK && halDeviceConfig.keyMgmt == KEY_MGMT_SAE) {
+                ++wpa2ToWpa3Count_;
+            }
             config.keyMgmt = halDeviceConfig.keyMgmt;
             WifiSettings::GetInstance().AddDeviceConfig(config);
             WifiSettings::GetInstance().SyncDeviceConfig();
@@ -5906,8 +5909,10 @@ void StaStateMachine::JudgeEnableSignalPoll(WifiSignalPollInfo &signalInfo)
         enhanceService_->SetEnhanceSignalPollInfo(signalInfo);
     }
 #endif
-    EnhanceWriteLinkInfoHiSysEvent(lastSignalLevel_, linkedInfo.rssi, linkedInfo.band, linkedInfo.linkSpeed,
-        WifiConfigCenter::GetInstance().GetStaIfaceName(m_instId));
+    WifiApLinkInfo apLinkInfo {lastSignalLevel_, linkedInfo.rssi, linkedInfo.band, linkedInfo.linkSpeed};
+    EnhanceWriteLinkInfoHiSysEvent(apLinkInfo,
+        WifiConfigCenter::GetInstance().GetStaIfaceName(m_instId), wpa2ToWpa3Count_);
+    wpa2ToWpa3Count_ = 0;
     std::shared_lock<std::shared_mutex> lock(m_staCallbackMutex);
     for (const auto &callBackItem : m_staCallback) {
         if (callBackItem.second.OnWifiHalSignalInfoChange != nullptr) {

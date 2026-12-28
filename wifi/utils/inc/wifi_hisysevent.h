@@ -208,6 +208,13 @@ struct WifiRiskInfo {
     int cloudRiskType = -1;
 };
 
+struct WifiApLinkInfo {
+    int signalLevel = 0;
+    int rssi = 0;
+    int band = 0;
+    int linkSpeed = 0;
+};
+
 void WriteWifiStateTypeHiSysEvent(const std::string& serviceType, WifiOperType operType);
 
 void WriteWifiStateHiSysEvent(const std::string& serviceType, WifiOperType operType);
@@ -284,7 +291,8 @@ void WritePortalStateHiSysEvent(int portalState);
 
 void WriteArpInfoHiSysEvent(uint64_t arpRtt, int32_t arpFailedCount, int32_t gatewayCnt = 0);
 
-void WriteLinkInfoHiSysEvent(int signalLevel, int rssi, int band, int linkSpeed, const std::string &ifaceName);
+void WriteLinkInfoHiSysEvent(const WifiApLinkInfo &apLinkInfo, const std::string &ifaceName,
+    int32_t wpa2ToWpa3Count = 0);
 
 void WriteConnectTypeHiSysEvent(const std::string &connectTypeStr);
 
