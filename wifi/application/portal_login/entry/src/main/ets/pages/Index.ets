@@ -30,7 +30,7 @@ import {
 } from '../common/utils';
 import {
   updateFinalUrl, updateOnHttpErrorReceive, updateOnErrorReceive, updateOnSslErrorEvent, safeAnonymize,
-  updatePortalSuccess, updateCHR
+  updatePortalSuccess, updateCHR, reportPortalHtmlPage
 } from '../common/chr';
 
 const DOMAIN = 0x01560;
@@ -588,6 +588,12 @@ struct Index {
             } catch (error) {
               hilog.error(DOMAIN, TAG, '%{public}s',
                 `onPageEnd startWifiDetection. Code:${error.code}, message:${error.message}`);
+            }
+            // 进入 Portal 认证页面：抓取页面 HTML 直达 CHR 打点
+            if (/^https?:\/\//i.test(event.url)) {
+              reportPortalHtmlPage(event.url, (script: string): Promise<string> => {
+                return this.webviewController.runJavaScript(script);
+              });
             }
             if (event.url == 'about:blank') {
               hilog.info(DOMAIN, TAG, '%{public}s', 'about:blank exit.');
