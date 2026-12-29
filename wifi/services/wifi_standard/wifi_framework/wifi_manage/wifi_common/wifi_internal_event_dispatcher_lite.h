@@ -83,11 +83,25 @@ public:
     int SetSingleStaCallback(const std::shared_ptr<IWifiDeviceCallBack> &callback, const std::string &eventName,
         int instId = 0);
     std::shared_ptr<IWifiDeviceCallBack> GetSingleStaCallback() const;
-    std::unordered_set<int>& GetStaSingleCallbackEvent();
+
+    /**
+     * @Description Checks whether a STA event has been registered by a client
+     *
+     * @param msgCode - message code of the event
+     * @return bool - true when the event is registered
+     */
+    bool HasStaCallbackEvent(int msgCode) const;
     int SetSingleScanCallback(const std::shared_ptr<IWifiScanCallback> &callback, const std::string &eventName,
         int instId = 0);
     std::shared_ptr<IWifiScanCallback> GetSingleScanCallback() const;
-    std::unordered_set<int>& GetScanSingleCallbackEvent();
+
+    /**
+     * @Description Checks whether a scan event has been registered by a client
+     *
+     * @param msgCode - message code of the event
+     * @return bool - true when the event is registered
+     */
+    bool HasScanCallbackEvent(int msgCode) const;
 private:
     static void DealStaCallbackMsg(WifiInternalEventDispatcher &pInstance, const WifiEventCallbackMsg &msg);
     static void DealScanCallbackMsg(WifiInternalEventDispatcher &pInstance, const WifiEventCallbackMsg &msg);
@@ -97,7 +111,7 @@ private:
 private:
     std::thread mBroadcastThread;
     std::atomic<bool> mRunFlag;
-    std::mutex mMutex;
+    mutable std::mutex mMutex;  // guards the queue, the callback tables and the single callbacks
     std::condition_variable mCondition;
     std::deque<WifiEventCallbackMsg> mEventQue;
     std::shared_ptr<IWifiDeviceCallBack> mStaSingleCallback;

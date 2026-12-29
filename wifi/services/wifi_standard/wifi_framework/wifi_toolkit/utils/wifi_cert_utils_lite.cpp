@@ -14,6 +14,9 @@
  */
 
 #include "wifi_cert_utils.h"
+#include "wifi_logger.h"
+
+DEFINE_WIFILOG_LABEL("WifiCertUtils");
 
 namespace OHOS {
 namespace Wifi {
@@ -24,7 +27,8 @@ int WifiCertUtils::InstallCert(const std::vector<uint8_t>&, const std::string&, 
 
 int WifiCertUtils::UninstallCert(std::string&)
 {
-    return 0;
+    WIFI_LOGE("UninstallCert is not supported on lite device.");
+    return -1;
 }
 }  // namespace Wifi
 }  // namespace OHOS

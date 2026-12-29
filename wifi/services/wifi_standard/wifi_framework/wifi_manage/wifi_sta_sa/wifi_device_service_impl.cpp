@@ -20,6 +20,8 @@
 #ifdef OHOS_ARCH_LITE
 #include <atomic>
 #include <cerrno>
+#include <condition_variable>
+#include <mutex>
 #include <net/if.h>
 #include <sys/ioctl.h>
 #include <sys/socket.h>
@@ -111,15 +113,16 @@ void WifiDeviceServiceImpl::OnStop()
  * @brief Checks whether the STA interface is up and has been opened.
  *
  * On lite systems the STA link may be established by another process (for example the Settings
- * application through the HDI and wpa libraries), so this service owns no STA service and its
- * own linked information never reaches CONNECTED. The state of the STA interface is then the
- * only link information available to this service.
+ * application through the HDI and wpa libraries), so this service owns no STA service and no
+ * state machine of its own reports the link. The state of the STA interface is then the only
+ * link information available to this service.
  *
+ * @param instId instance id of the device
  * @return true when the STA interface exists, is up and has been opened; false otherwise.
  */
-static bool IsStaInterfaceRunning()
+static bool IsStaInterfaceRunning(int instId)
 {
-    std::string ifaceName = WifiConfigCenter::GetInstance().GetStaIfaceName();
+    std::string ifaceName = WifiConfigCenter::GetInstance().GetStaIfaceName(instId);
     if (ifaceName.empty()) {
         return false;
     }
@@ -148,6 +151,8 @@ static bool IsStaInterfaceRunning()
 constexpr int LINK_MONITOR_INTERVAL_MS = 1000;
 std::thread g_linkMonitorThread;
 std::atomic<bool> g_linkMonitorRunning(false);
+std::mutex g_linkMonitorMutex;
+std::condition_variable g_linkMonitorCond;
 
 /**
  * @brief Reports the link state on the path the STA state machine uses.
@@ -156,15 +161,17 @@ std::atomic<bool> g_linkMonitorRunning(false);
  * event and the registered callbacks are notified in the usual way.
  *
  * @param isRunning true when the STA interface is up and has been opened
+ * @param instId instance id of the device
  */
-static void ReportLinkState(bool isRunning)
+static void ReportLinkState(bool isRunning, int instId)
 {
     WifiLinkedInfo linkedInfo;
     linkedInfo.connState = isRunning ? ConnState::CONNECTED : ConnState::DISCONNECTED;
-    WifiConfigCenter::GetInstance().SaveLinkedInfo(linkedInfo);
+    WifiConfigCenter::GetInstance().SaveLinkedInfo(linkedInfo, instId);
     WifiEventCallbackMsg msg {};
     msg.msgCode = WIFI_CBK_MSG_CONNECTION_CHANGE;
     msg.msgData = static_cast<int>(linkedInfo.connState);
+    msg.id = instId;
     msg.linkInfo = linkedInfo;
     WIFI_LOGI("link monitor: sta interface %{public}s, connState %{public}d", isRunning ? "running" : "not running",
         msg.msgData);
@@ -174,27 +181,34 @@ static void ReportLinkState(bool isRunning)
 /**
  * @brief Watches the STA interface and reports every change of its state.
  *
+ * The state found when the monitor starts is reported as well, so that the linked information
+ * kept by this service and the clients registered before agree with the interface from the
+ * beginning.
+ *
  * @param instId instance id of the device service
  */
 static void LinkMonitorLoop(int instId)
 {
-    bool lastRunning = IsStaInterfaceRunning();
+    bool lastRunning = IsStaInterfaceRunning(instId);
     WIFI_LOGI("link monitor: started, sta interface %{public}s", lastRunning ? "running" : "not running");
+    ReportLinkState(lastRunning, instId);
     while (g_linkMonitorRunning.load()) {
-        std::this_thread::sleep_for(std::chrono::milliseconds(LINK_MONITOR_INTERVAL_MS));
+        {
+            // The wait ends at once when the monitor is stopped. The flag is read under the mutex
+            // of the wait, so a stop can not be lost between the check and the wait.
+            std::unique_lock<std::mutex> lock(g_linkMonitorMutex);
+            g_linkMonitorCond.wait_for(lock, std::chrono::milliseconds(LINK_MONITOR_INTERVAL_MS),
+                [] { return !g_linkMonitorRunning.load(); });
+        }
         if (!g_linkMonitorRunning.load()) {
             break;
         }
-        if (WifiServiceManager::GetInstance().GetStaServiceInst(instId) != nullptr) {
-            WIFI_LOGI("link monitor: this service owns a STA service, stop");
-            break;
-        }
-        bool isRunning = IsStaInterfaceRunning();
+        bool isRunning = IsStaInterfaceRunning(instId);
         if (isRunning == lastRunning) {
             continue;
         }
         lastRunning = isRunning;
-        ReportLinkState(isRunning);
+        ReportLinkState(isRunning, instId);
     }
     WIFI_LOGI("link monitor: stopped");
 }
@@ -202,9 +216,9 @@ static void LinkMonitorLoop(int instId)
 /**
  * @brief Starts the link monitor of this service.
  *
- * The monitor is needed only while this service owns no STA service, because then no state
- * machine reports the link (see IsStaInterfaceRunning). It stops by itself once a STA
- * service exists.
+ * No STA service is loaded into this process on lite (see WifiServiceManager::LoadStaService), so
+ * no state machine reports the link and the monitor is the only source of the link state
+ * (see IsStaInterfaceRunning).
  *
  * @param instId instance id of the device service
  */
@@ -214,11 +228,8 @@ static void StartLinkMonitor(int instId)
         if (g_linkMonitorRunning.load()) {
             return;
         }
-        // The earlier monitor ended by itself because a STA service appeared.
+        // The monitor of an earlier run is being stopped by StopLinkMonitor.
         g_linkMonitorThread.join();
-    }
-    if (WifiServiceManager::GetInstance().GetStaServiceInst(instId) != nullptr) {
-        return;
     }
     if (WifiInternalEventDispatcher::GetInstance().Init() < 0) {
         WIFI_LOGE("link monitor: init event dispatcher failed");
@@ -230,7 +241,13 @@ static void StartLinkMonitor(int instId)
 
 static void StopLinkMonitor()
 {
-    g_linkMonitorRunning.store(false);
+    {
+        // The flag is changed under the mutex of the wait, so the monitor can not miss the
+        // notification and sleep through the stop.
+        std::unique_lock<std::mutex> lock(g_linkMonitorMutex);
+        g_linkMonitorRunning.store(false);
+    }
+    g_linkMonitorCond.notify_all();
     if (g_linkMonitorThread.joinable()) {
         g_linkMonitorThread.join();
     }
@@ -1387,9 +1404,11 @@ ErrCode WifiDeviceServiceImpl::IsConnected(bool &isConnected)
     WifiConfigCenter::GetInstance().GetLinkedInfo(linkedInfo, m_instId);
     isConnected = (linkedInfo.connState == ConnState::CONNECTED);
 #ifdef OHOS_ARCH_LITE
-    if (!isConnected && WifiServiceManager::GetInstance().GetStaServiceInst(m_instId) == nullptr) {
-        isConnected = IsStaInterfaceRunning();
-        WIFI_LOGI("IsConnected: no sta service in this process, sta interface %{public}s, report %{public}d",
+    // The link monitor keeps the linked information in step with the STA interface (see
+    // LinkMonitorLoop); the interface is asked directly only for the time before its first report.
+    if (!isConnected) {
+        isConnected = IsStaInterfaceRunning(m_instId);
+        WIFI_LOGI("IsConnected: sta interface %{public}s, report %{public}d",
             isConnected ? "running" : "not running", isConnected);
     }
 #endif

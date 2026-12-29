@@ -1836,8 +1836,10 @@ ErrCode WifiDeviceProxy::DeregisterCommonBuilder(const TagType &, const std::str
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
-ErrCode WifiDeviceProxy::GetChangeDeviceConfig(ConfigChange &, WifiDeviceConfig &)
+ErrCode WifiDeviceProxy::GetChangeDeviceConfig(ConfigChange &value, WifiDeviceConfig &config)
 {
+    value = ConfigChange::CONFIG_ADD;
+    config = WifiDeviceConfig();
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
@@ -1861,8 +1863,10 @@ ErrCode WifiDeviceProxy::LimitSpeed(const int, const int)
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
-ErrCode WifiDeviceProxy::EnableHiLinkHandshake(bool, std::string &, WifiDeviceConfig &)
+ErrCode WifiDeviceProxy::EnableHiLinkHandshake(bool, std::string &bssid, WifiDeviceConfig &deviceConfig)
 {
+    bssid.clear();
+    deviceConfig = WifiDeviceConfig();
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
@@ -1876,8 +1880,9 @@ ErrCode WifiDeviceProxy::SetSatelliteState(const int)
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
-ErrCode WifiDeviceProxy::GetDeviceConfig(const int &, WifiDeviceConfig &)
+ErrCode WifiDeviceProxy::GetDeviceConfig(const int &, WifiDeviceConfig &config)
 {
+    config = WifiDeviceConfig();
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
@@ -1891,8 +1896,9 @@ ErrCode WifiDeviceProxy::UpdateNetworkLagInfo(const NetworkLagType, const Networ
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
-ErrCode WifiDeviceProxy::FetchWifiSignalInfoForVoWiFi(VoWifiSignalInfo &)
+ErrCode WifiDeviceProxy::FetchWifiSignalInfoForVoWiFi(VoWifiSignalInfo &signalInfo)
 {
+    signalInfo = VoWifiSignalInfo();
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
@@ -1907,8 +1913,9 @@ ErrCode WifiDeviceProxy::SetVoWifiDetectMode(WifiDetectConfInfo)
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
-ErrCode WifiDeviceProxy::GetVoWifiDetectMode(WifiDetectConfInfo &)
+ErrCode WifiDeviceProxy::GetVoWifiDetectMode(WifiDetectConfInfo &info)
 {
+    info = WifiDetectConfInfo();
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
@@ -1923,8 +1930,9 @@ ErrCode WifiDeviceProxy::GetVoWifiDetectPeriod(int &period)
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
-ErrCode WifiDeviceProxy::GetMultiLinkedInfo(std::vector<WifiLinkedInfo> &)
+ErrCode WifiDeviceProxy::GetMultiLinkedInfo(std::vector<WifiLinkedInfo> &infos)
 {
+    infos.clear();
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
@@ -1955,13 +1963,15 @@ ErrCode WifiDeviceProxy::IsHeldWifiProtectRef(const std::string &, bool &isHoldP
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
-ErrCode WifiDeviceProxy::GetDisconnectedReason(DisconnectedReason &)
+ErrCode WifiDeviceProxy::GetDisconnectedReason(DisconnectedReason &reason)
 {
+    reason = DisconnectedReason::DISC_REASON_DEFAULT;
     return WIFI_OPT_NOT_SUPPORTED;
 }
 
-ErrCode WifiDeviceProxy::GetSignalPollInfoArray(std::vector<WifiSignalPollInfo> &, int)
+ErrCode WifiDeviceProxy::GetSignalPollInfoArray(std::vector<WifiSignalPollInfo> &infos, int)
 {
+    infos.clear();
     return WIFI_OPT_NOT_SUPPORTED;
 }
 

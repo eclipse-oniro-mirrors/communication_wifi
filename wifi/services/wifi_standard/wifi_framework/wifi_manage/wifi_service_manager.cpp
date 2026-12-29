@@ -125,7 +125,7 @@ int WifiServiceManager::LoadStaService(const std::string &dlname, int instId, bo
     (void)dlname;
     (void)instId;
     (void)bCreate;
-    WIFI_LOGE("WifiServiceManager::LoadStaService is not supported on lite");
+    WIFI_LOGI("WifiServiceManager::LoadStaService is not supported on lite");
     return -1;
 #else
     WIFI_LOGI("LoadStaService, insId %{public}d", instId);
@@ -177,7 +177,7 @@ int WifiServiceManager::LoadScanService(const std::string &dlname, bool bCreate)
 #ifdef OHOS_ARCH_LITE
     (void)dlname;
     (void)bCreate;
-    WIFI_LOGE("WifiServiceManager::LoadScanService is not supported on lite");
+    WIFI_LOGI("WifiServiceManager::LoadScanService is not supported on lite");
     return -1;
 #else
     WIFI_LOGI("WifiServiceManager::LoadScanService");
