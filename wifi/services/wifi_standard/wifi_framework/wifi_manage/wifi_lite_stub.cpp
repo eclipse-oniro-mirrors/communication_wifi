@@ -133,26 +133,10 @@ MultiStaStateMachine *MultiStaManager::GetMachine()
     return nullptr;
 }
 
-void MultiStaManager::SetRole(Role role)
-{
-    curRole = role;
-}
-
-MultiStaManager::Role MultiStaManager::GetRole()
-{
-    return curRole;
-}
-
 void WifiStaManager::StopUnloadStaSaTimer(void)
 {}
 
-void WifiStaManager::StartUnloadStaSaTimer(void)
-{}
-
 void WifiScanManager::StopUnloadScanSaTimer(void)
-{}
-
-void WifiScanManager::StartUnloadScanSaTimer(void)
 {}
 }  // namespace Wifi
 }  // namespace OHOS
