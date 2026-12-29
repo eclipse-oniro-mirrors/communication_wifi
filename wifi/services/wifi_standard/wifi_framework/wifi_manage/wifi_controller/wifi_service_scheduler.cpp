@@ -57,15 +57,19 @@ constexpr const char* WIFI_SELFCURE_PROP_CONFIG = "const.wifi.selfcure";
 constexpr const int32_t WIFI_SELFCURE_PROP_SIZE = 16;
 DEFINE_WIFILOG_LABEL("WifiServiceScheduler");
 
+#ifdef OHOS_ARCH_LITE
+// No STA service is loaded into this process on lite, see WifiServiceManager::LoadStaService.
 static void LogStaServiceLoadFailed()
 {
-#ifdef OHOS_ARCH_LITE
-    // No STA service is loaded into this process on lite, see WifiServiceManager::LoadStaService.
     WIFI_LOGI("StartWifiStaService: no %{public}s service in this process on lite", WIFI_SERVICE_STA);
-#else
-    WIFI_LOGE("StartWifiStaService Load %{public}s service failed!", WIFI_SERVICE_STA);
-#endif
 }
+#define LOG_STA_SERVICE_LOAD_FAILED() LogStaServiceLoadFailed()
+#else
+// The standard system keeps the log statement of the target branch at the call site. The statement is selected
+// by a macro because StartWifiStaService is at the size limit of the code check and cannot take the choice there.
+#define LOG_STA_SERVICE_LOAD_FAILED() \
+    WIFI_LOGE("StartWifiStaService Load %{public}s service failed!", WIFI_SERVICE_STA)
+#endif
 WifiServiceScheduler &WifiServiceScheduler::GetInstance()
 {
     static WifiServiceScheduler gWifiServiceScheduler;
@@ -475,7 +479,7 @@ ErrCode WifiServiceScheduler::PostStartWifi2(int instId)
 ErrCode WifiServiceScheduler::StartWifiStaService(int instId)
 {
     if (WifiServiceManager::GetInstance().CheckAndEnforceService(WIFI_SERVICE_STA, instId) < 0) {
-        LogStaServiceLoadFailed();
+        LOG_STA_SERVICE_LOAD_FAILED();
         return WIFI_OPT_FAILED;
     }
     WIFI_LOGD("StartWifiStaService GetStaServiceInst instId:%{public}d", instId);

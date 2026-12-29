@@ -286,20 +286,32 @@ ErrCode WifiDeviceServiceImpl::EnableWifi()
         return errCode;
     }
 
+#ifdef OHOS_ARCH_LITE
+    // On lite the toggler manager may be absent; the standard system keeps the lines of the target branch.
     std::unique_ptr<WifiTogglerManager> &togglerManager = WifiManager::GetInstance().GetWifiTogglerManager();
     if (togglerManager == nullptr) {
         WIFI_LOGE("EnableWifi: WifiTogglerManager is null, sta service is not initialized!");
         return WIFI_OPT_STA_NOT_OPENED;
     }
+#endif
     if (m_instId == INSTID_WLAN0) {
         WifiConfigCenter::GetInstance().SetWifiToggledState(WIFI_STATE_ENABLED);
 #ifndef OHOS_ARCH_LITE
         WifiSettings::GetInstance().SetWifiToggleCaller(GetCallingPid(), m_instId);
 #endif
+#ifdef OHOS_ARCH_LITE
         togglerManager->StartWifiToggledTimer();
         togglerManager->StopSemiWifiToggledTimer();
+#else
+        WifiManager::GetInstance().GetWifiTogglerManager()->StartWifiToggledTimer();
+        WifiManager::GetInstance().GetWifiTogglerManager()->StopSemiWifiToggledTimer();
+#endif
     }
+#ifdef OHOS_ARCH_LITE
     return togglerManager->WifiToggled(1, m_instId);
+#else
+    return WifiManager::GetInstance().GetWifiTogglerManager()->WifiToggled(1, m_instId);
+#endif
 }
 
 ErrCode WifiDeviceServiceImpl::DisableWifi()
@@ -324,11 +336,14 @@ ErrCode WifiDeviceServiceImpl::DisableWifi()
         return WIFI_OPT_FAILED;
     }
 
+#ifdef OHOS_ARCH_LITE
+    // On lite the toggler manager may be absent; the standard system keeps the lines of the target branch.
     std::unique_ptr<WifiTogglerManager> &togglerManager = WifiManager::GetInstance().GetWifiTogglerManager();
     if (togglerManager == nullptr) {
         WIFI_LOGE("DisableWifi: WifiTogglerManager is null, sta service is not initialized!");
         return WIFI_OPT_STA_NOT_OPENED;
     }
+#endif
     if (m_instId == INSTID_WLAN0 || m_instId == INSTID_WLAN1) {
         WifiConfigCenter::GetInstance().SetWifiToggledState(WIFI_STATE_DISABLED, m_instId);
         WifiConfigCenter::GetInstance().SetWifiAllowSemiActive(false);
@@ -338,10 +353,19 @@ ErrCode WifiDeviceServiceImpl::DisableWifi()
     }
 
     if (m_instId == INSTID_WLAN0) {
+#ifdef OHOS_ARCH_LITE
         togglerManager->StopWifiToggledTimer();
         togglerManager->StopSemiWifiToggledTimer();
+#else
+        WifiManager::GetInstance().GetWifiTogglerManager()->StopWifiToggledTimer();
+        WifiManager::GetInstance().GetWifiTogglerManager()->StopSemiWifiToggledTimer();
+#endif
     }
+#ifdef OHOS_ARCH_LITE
     return togglerManager->WifiToggled(0, m_instId);
+#else
+    return WifiManager::GetInstance().GetWifiTogglerManager()->WifiToggled(0, m_instId);
+#endif
 }
 
 ErrCode WifiDeviceServiceImpl::EnableSemiWifi()
