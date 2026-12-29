@@ -20,7 +20,9 @@
 #ifdef HDI_CHIP_INTERFACE_SUPPORT
 #include "hal_device_manage.h"
 #endif
+#ifndef OHOS_ARCH_LITE
 #include "wifi_country_code_manager.h"
+#endif
 
 namespace OHOS {
 namespace Wifi {

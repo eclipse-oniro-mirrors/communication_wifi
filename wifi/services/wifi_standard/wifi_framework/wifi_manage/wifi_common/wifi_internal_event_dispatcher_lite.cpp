@@ -40,6 +40,9 @@ WifiInternalEventDispatcher::~WifiInternalEventDispatcher()
 
 int WifiInternalEventDispatcher::Init()
 {
+    if (mBroadcastThread.joinable()) {
+        return 0;
+    }
     /* first init system notify service client here ! */
 
     mBroadcastThread = std::thread(WifiInternalEventDispatcher::Run, std::ref(*this));
@@ -145,7 +148,8 @@ void WifiInternalEventDispatcher::DealStaCallbackMsg(
     }
 
     auto staSingleCallbackEvent = instance.GetStaSingleCallbackEvent();
-    if (staSingleCallbackEvent.count(msg.msgData) == 0) {
+    // The registered events are message codes; the state value is not one of them.
+    if (staSingleCallbackEvent.count(msg.msgCode) == 0) {
         WIFI_LOGI("WifiInternalEventDispatcher:: Not registered callback event! msg.msgCode:%{public}d", msg.msgCode);
         return;
     }
@@ -191,7 +195,8 @@ void WifiInternalEventDispatcher::DealScanCallbackMsg(
     }
 
     auto scanSingleCallbackEvent = instance.GetScanSingleCallbackEvent();
-    if (scanSingleCallbackEvent.count(msg.msgData) == 0) {
+    // Like the STA callbacks, the registered scan events are message codes.
+    if (scanSingleCallbackEvent.count(msg.msgCode) == 0) {
         WIFI_LOGI("WifiInternalEventDispatcher:: Not registered callback event! msg.msgCode:%{public}d", msg.msgCode);
         return;
     }

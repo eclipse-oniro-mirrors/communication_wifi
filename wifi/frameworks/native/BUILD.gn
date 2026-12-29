@@ -25,6 +25,7 @@ if (defined(ohos_lite)) {
       "src/wifi_device_impl.cpp",
       "src/wifi_device_proxy_lite.cpp",
       "src/wifi_msg.cpp",
+      "src/wifi_p2p_msg.cpp",
       "src/wifi_scan.cpp",
       "src/wifi_scan_callback_stub_lite.cpp",
       "src/wifi_scan_impl.cpp",
