@@ -17,6 +17,16 @@
 #include <algorithm>
 #include <chrono>
 #include <unistd.h>
+#ifdef OHOS_ARCH_LITE
+#include <atomic>
+#include <cerrno>
+#include <condition_variable>
+#include <mutex>
+#include <net/if.h>
+#include <sys/ioctl.h>
+#include <sys/socket.h>
+#include <thread>
+#endif
 #include "wifi_permission_utils.h"
 #include "wifi_internal_msg.h"
 #include "wifi_auth_center.h"
@@ -76,6 +86,9 @@ std::shared_ptr<WifiDeviceServiceImpl> WifiDeviceServiceImpl::GetInstance()
     return g_instance;
 }
 
+static void StartLinkMonitor(int instId);
+static void StopLinkMonitor();
+
 void WifiDeviceServiceImpl::OnStart()
 {
     if (mState == ServiceRunningState::STATE_RUNNING) {
@@ -85,13 +98,159 @@ void WifiDeviceServiceImpl::OnStart()
     
     WifiManager::GetInstance();
     mState = ServiceRunningState::STATE_RUNNING;
+    StartLinkMonitor(m_instId);
     WIFI_LOGI("Start sta service!");
 }
 
 void WifiDeviceServiceImpl::OnStop()
 {
+    StopLinkMonitor();
     mState = ServiceRunningState::STATE_NOT_START;
     WIFI_LOGI("Stop sta service!");
+}
+
+/**
+ * @brief Checks whether the STA interface is up and has been opened.
+ *
+ * On lite systems the STA link may be established by another process (for example the Settings
+ * application through the HDI and wpa libraries), so this service owns no STA service and no
+ * state machine of its own reports the link. The state of the STA interface is then the only
+ * link information available to this service.
+ *
+ * @param instId instance id of the device
+ * @return true when the STA interface exists, is up and has been opened; false otherwise.
+ */
+static bool IsStaInterfaceRunning(int instId)
+{
+    std::string ifaceName = WifiConfigCenter::GetInstance().GetStaIfaceName(instId);
+    if (ifaceName.empty()) {
+        return false;
+    }
+    struct ifreq ifr;
+    if (memset_s(&ifr, sizeof(ifr), 0x0, sizeof(ifr)) != EOK ||
+        strncpy_s(ifr.ifr_name, sizeof(ifr.ifr_name), ifaceName.c_str(), ifaceName.length()) != EOK) {
+        WIFI_LOGE("%{public}s: fill ifreq of %{public}s failed", __FUNCTION__, ifaceName.c_str());
+        return false;
+    }
+    int fd = socket(AF_INET, SOCK_DGRAM, 0);
+    if (fd < 0) {
+        WIFI_LOGE("%{public}s: create socket failed, errno:%{public}d", __FUNCTION__, errno);
+        return false;
+    }
+    bool isRunning = false;
+    if (ioctl(fd, SIOCGIFFLAGS, &ifr) == 0) {
+        isRunning = (ifr.ifr_flags & IFF_UP) != 0 && (ifr.ifr_flags & IFF_RUNNING) != 0;
+    } else {
+        WIFI_LOGW("%{public}s: get flags of %{public}s failed, errno:%{public}d", __FUNCTION__, ifaceName.c_str(),
+            errno);
+    }
+    close(fd);
+    return isRunning;
+}
+
+constexpr int LINK_MONITOR_INTERVAL_MS = 1000;
+std::thread g_linkMonitorThread;
+std::atomic<bool> g_linkMonitorRunning(false);
+std::mutex g_linkMonitorMutex;
+std::condition_variable g_linkMonitorCond;
+
+/**
+ * @brief Reports the link state on the path the STA state machine uses.
+ *
+ * The internal message is the one sent for a connection change of the STA, so the common
+ * event and the registered callbacks are notified in the usual way.
+ *
+ * @param isRunning true when the STA interface is up and has been opened
+ * @param instId instance id of the device
+ */
+static void ReportLinkState(bool isRunning, int instId)
+{
+    WifiLinkedInfo linkedInfo;
+    linkedInfo.connState = isRunning ? ConnState::CONNECTED : ConnState::DISCONNECTED;
+    WifiConfigCenter::GetInstance().SaveLinkedInfo(linkedInfo, instId);
+    WifiEventCallbackMsg msg {};
+    msg.msgCode = WIFI_CBK_MSG_CONNECTION_CHANGE;
+    msg.msgData = static_cast<int>(linkedInfo.connState);
+    msg.id = instId;
+    msg.linkInfo = linkedInfo;
+    WIFI_LOGI("link monitor: sta interface %{public}s, connState %{public}d", isRunning ? "running" : "not running",
+        msg.msgData);
+    WifiInternalEventDispatcher::GetInstance().AddBroadCastMsg(msg);
+}
+
+/**
+ * @brief Watches the STA interface and reports every change of its state.
+ *
+ * The state found when the monitor starts is reported as well, so that the linked information
+ * kept by this service and the clients registered before agree with the interface from the
+ * beginning.
+ *
+ * @param instId instance id of the device service
+ */
+static void LinkMonitorLoop(int instId)
+{
+    bool lastRunning = IsStaInterfaceRunning(instId);
+    WIFI_LOGI("link monitor: started, sta interface %{public}s", lastRunning ? "running" : "not running");
+    ReportLinkState(lastRunning, instId);
+    while (g_linkMonitorRunning.load()) {
+        {
+            // The wait ends at once when the monitor is stopped. The flag is read under the mutex
+            // of the wait, so a stop can not be lost between the check and the wait.
+            std::unique_lock<std::mutex> lock(g_linkMonitorMutex);
+            g_linkMonitorCond.wait_for(lock, std::chrono::milliseconds(LINK_MONITOR_INTERVAL_MS),
+                [] { return !g_linkMonitorRunning.load(); });
+        }
+        if (!g_linkMonitorRunning.load()) {
+            break;
+        }
+        bool isRunning = IsStaInterfaceRunning(instId);
+        if (isRunning == lastRunning) {
+            continue;
+        }
+        lastRunning = isRunning;
+        ReportLinkState(isRunning, instId);
+    }
+    WIFI_LOGI("link monitor: stopped");
+}
+
+/**
+ * @brief Starts the link monitor of this service.
+ *
+ * No STA service is loaded into this process on lite (see WifiServiceManager::LoadStaService), so
+ * no state machine reports the link and the monitor is the only source of the link state
+ * (see IsStaInterfaceRunning).
+ *
+ * @param instId instance id of the device service
+ */
+static void StartLinkMonitor(int instId)
+{
+    if (g_linkMonitorThread.joinable()) {
+        if (g_linkMonitorRunning.load()) {
+            return;
+        }
+        // The monitor of an earlier run is being stopped by StopLinkMonitor.
+        g_linkMonitorThread.join();
+    }
+    if (WifiInternalEventDispatcher::GetInstance().Init() < 0) {
+        WIFI_LOGE("link monitor: init event dispatcher failed");
+        return;
+    }
+    g_linkMonitorRunning.store(true);
+    g_linkMonitorThread = std::thread(LinkMonitorLoop, instId);
+}
+
+static void StopLinkMonitor()
+{
+    {
+        // The flag is changed under the mutex of the wait, so the monitor can not miss the
+        // notification and sleep through the stop.
+        std::unique_lock<std::mutex> lock(g_linkMonitorMutex);
+        g_linkMonitorRunning.store(false);
+    }
+    g_linkMonitorCond.notify_all();
+    if (g_linkMonitorThread.joinable()) {
+        g_linkMonitorThread.join();
+    }
 }
 #endif
 
@@ -127,15 +286,32 @@ ErrCode WifiDeviceServiceImpl::EnableWifi()
         return errCode;
     }
 
+#ifdef OHOS_ARCH_LITE
+    // On lite the toggler manager may be absent; the standard system keeps the lines of the target branch.
+    std::unique_ptr<WifiTogglerManager> &togglerManager = WifiManager::GetInstance().GetWifiTogglerManager();
+    if (togglerManager == nullptr) {
+        WIFI_LOGE("EnableWifi: WifiTogglerManager is null, sta service is not initialized!");
+        return WIFI_OPT_STA_NOT_OPENED;
+    }
+#endif
     if (m_instId == INSTID_WLAN0) {
         WifiConfigCenter::GetInstance().SetWifiToggledState(WIFI_STATE_ENABLED);
 #ifndef OHOS_ARCH_LITE
         WifiSettings::GetInstance().SetWifiToggleCaller(GetCallingPid(), m_instId);
 #endif
+#ifdef OHOS_ARCH_LITE
+        togglerManager->StartWifiToggledTimer();
+        togglerManager->StopSemiWifiToggledTimer();
+#else
         WifiManager::GetInstance().GetWifiTogglerManager()->StartWifiToggledTimer();
         WifiManager::GetInstance().GetWifiTogglerManager()->StopSemiWifiToggledTimer();
+#endif
     }
+#ifdef OHOS_ARCH_LITE
+    return togglerManager->WifiToggled(1, m_instId);
+#else
     return WifiManager::GetInstance().GetWifiTogglerManager()->WifiToggled(1, m_instId);
+#endif
 }
 
 ErrCode WifiDeviceServiceImpl::DisableWifi()
@@ -160,6 +336,14 @@ ErrCode WifiDeviceServiceImpl::DisableWifi()
         return WIFI_OPT_FAILED;
     }
 
+#ifdef OHOS_ARCH_LITE
+    // On lite the toggler manager may be absent; the standard system keeps the lines of the target branch.
+    std::unique_ptr<WifiTogglerManager> &togglerManager = WifiManager::GetInstance().GetWifiTogglerManager();
+    if (togglerManager == nullptr) {
+        WIFI_LOGE("DisableWifi: WifiTogglerManager is null, sta service is not initialized!");
+        return WIFI_OPT_STA_NOT_OPENED;
+    }
+#endif
     if (m_instId == INSTID_WLAN0 || m_instId == INSTID_WLAN1) {
         WifiConfigCenter::GetInstance().SetWifiToggledState(WIFI_STATE_DISABLED, m_instId);
         WifiConfigCenter::GetInstance().SetWifiAllowSemiActive(false);
@@ -169,10 +353,19 @@ ErrCode WifiDeviceServiceImpl::DisableWifi()
     }
 
     if (m_instId == INSTID_WLAN0) {
+#ifdef OHOS_ARCH_LITE
+        togglerManager->StopWifiToggledTimer();
+        togglerManager->StopSemiWifiToggledTimer();
+#else
         WifiManager::GetInstance().GetWifiTogglerManager()->StopWifiToggledTimer();
         WifiManager::GetInstance().GetWifiTogglerManager()->StopSemiWifiToggledTimer();
+#endif
     }
+#ifdef OHOS_ARCH_LITE
+    return togglerManager->WifiToggled(0, m_instId);
+#else
     return WifiManager::GetInstance().GetWifiTogglerManager()->WifiToggled(0, m_instId);
+#endif
 }
 
 ErrCode WifiDeviceServiceImpl::EnableSemiWifi()
@@ -1234,6 +1427,15 @@ ErrCode WifiDeviceServiceImpl::IsConnected(bool &isConnected)
 
     WifiConfigCenter::GetInstance().GetLinkedInfo(linkedInfo, m_instId);
     isConnected = (linkedInfo.connState == ConnState::CONNECTED);
+#ifdef OHOS_ARCH_LITE
+    // The link monitor keeps the linked information in step with the STA interface (see
+    // LinkMonitorLoop); the interface is asked directly only for the time before its first report.
+    if (!isConnected) {
+        isConnected = IsStaInterfaceRunning(m_instId);
+        WIFI_LOGI("IsConnected: sta interface %{public}s, report %{public}d",
+            isConnected ? "running" : "not running", isConnected);
+    }
+#endif
     return WIFI_OPT_SUCCESS;
 }
 
@@ -1664,7 +1866,18 @@ ErrCode WifiDeviceServiceImpl::RegisterCallBack(const sptr<IWifiDeviceCallBack> 
         return WIFI_OPT_PERMISSION_DENIED;
     }
 
+#ifdef OHOS_ARCH_LITE
+    // An empty list means every STA event of this instance; the lite clients rely on it.
+    std::vector<std::string> eventNames = event;
+    if (eventNames.empty()) {
+        for (const auto &item : g_staCallBackNameEventIdMap) {
+            eventNames.push_back(item.first);
+        }
+    }
+    for (const auto &eventName : eventNames) {
+#else
     for (const auto &eventName : event) {
+#endif
         WifiInternalEventDispatcher::GetInstance().SetSingleStaCallback(callback, eventName, m_instId);
     }
     return WIFI_OPT_SUCCESS;

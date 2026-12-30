@@ -73,6 +73,16 @@ bool WifiAuthCenter::IsNativeProcess()
     WIFI_LOGE("The caller callingType:%{public}d is not a native process.", callingType);
     return false;
 }
+#else
+bool WifiAuthCenter::IsSystemAccess()
+{
+    return true;
+}
+
+bool WifiAuthCenter::IsNativeProcess()
+{
+    return true;
+}
 #endif
 
 int WifiAuthCenter::VerifySameProcessPermission(const int &pid, const int &uid)

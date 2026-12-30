@@ -121,6 +121,13 @@ int WifiServiceManager::CheckPreLoadService(void)
 
 int WifiServiceManager::LoadStaService(const std::string &dlname, int instId, bool bCreate)
 {
+#ifdef OHOS_ARCH_LITE
+    (void)dlname;
+    (void)instId;
+    (void)bCreate;
+    WIFI_LOGI("WifiServiceManager::LoadStaService is not supported on lite");
+    return -1;
+#else
     WIFI_LOGI("LoadStaService, insId %{public}d", instId);
     std::unique_lock<std::mutex> lock(mStaMutex);
     if (mStaServiceHandle.pService[instId]) {
@@ -132,6 +139,7 @@ int WifiServiceManager::LoadStaService(const std::string &dlname, int instId, bo
     WIFI_LOGI("WifiServiceManager::LoadStaService new pService %{public}d", instId);
     WifiManager::GetInstance().GetWifiStaManager()->StopUnloadStaSaTimer();
     return 0;
+#endif
 }
 
 #ifdef FEATURE_WIFI_PRO_SUPPORT
@@ -166,6 +174,12 @@ int WifiServiceManager::LoadSelfCureService(const std::string &dlname, bool bCre
 
 int WifiServiceManager::LoadScanService(const std::string &dlname, bool bCreate)
 {
+#ifdef OHOS_ARCH_LITE
+    (void)dlname;
+    (void)bCreate;
+    WIFI_LOGI("WifiServiceManager::LoadScanService is not supported on lite");
+    return -1;
+#else
     WIFI_LOGI("WifiServiceManager::LoadScanService");
     std::unique_lock<std::mutex> lock(mScanMutex);
     if (mScanServiceHandle.pService[0]) {
@@ -175,6 +189,7 @@ int WifiServiceManager::LoadScanService(const std::string &dlname, bool bCreate)
     mScanServiceHandle.pService[0] = service;
     WifiManager::GetInstance().GetWifiScanManager()->StopUnloadScanSaTimer();
     return 0;
+#endif
 }
 
 #ifdef FEATURE_AP_SUPPORT

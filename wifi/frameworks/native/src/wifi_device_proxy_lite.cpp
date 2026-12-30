@@ -1776,5 +1776,220 @@ ErrCode WifiDeviceProxy::GetWifiDetailState(WifiDetailState &state)
     return ErrCode(owner.retCode);
 }
 
+bool WifiDeviceProxy::IsRemoteDied(void)
+{
+    return remoteDied_;
+}
+
+ErrCode WifiDeviceProxy::SetTxPower(int)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::SetAppFrozen(std::set<int>, bool)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::ResetAllFrozenApp()
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::DisableAutoJoin(const std::string &)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::EnableAutoJoin(const std::string &)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::RegisterAutoJoinCondition(const std::string &, const std::function<bool()> &)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::DeregisterAutoJoinCondition(const std::string &)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::RegisterFilterBuilder(const FilterTag &, const std::string &, const FilterBuilder &)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::DeregisterFilterBuilder(const FilterTag &, const std::string &)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::RegisterCommonBuilder(const TagType &, const std::string &, const CommonBuilder &)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::DeregisterCommonBuilder(const TagType &, const std::string &)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::GetChangeDeviceConfig(ConfigChange &value, WifiDeviceConfig &config)
+{
+    value = ConfigChange::CONFIG_ADD;
+    config = WifiDeviceConfig();
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::FactoryReset()
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::StartWifiDetection()
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::ReceiveNetworkControlInfo(const WifiNetworkControlInfo &)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::LimitSpeed(const int, const int)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::EnableHiLinkHandshake(bool, std::string &bssid, WifiDeviceConfig &deviceConfig)
+{
+    bssid.clear();
+    deviceConfig = WifiDeviceConfig();
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::SetLowTxPower(const WifiLowPowerParam)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::SetSatelliteState(const int)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::GetDeviceConfig(const int &, WifiDeviceConfig &config)
+{
+    config = WifiDeviceConfig();
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::SetDpiMarkRule(const std::string &, int, int, int)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::UpdateNetworkLagInfo(const NetworkLagType, const NetworkLagInfo &)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::FetchWifiSignalInfoForVoWiFi(VoWifiSignalInfo &signalInfo)
+{
+    signalInfo = VoWifiSignalInfo();
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::IsSupportVoWifiDetect(bool &isSupported)
+{
+    isSupported = false;
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::SetVoWifiDetectMode(WifiDetectConfInfo)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::GetVoWifiDetectMode(WifiDetectConfInfo &info)
+{
+    info = WifiDetectConfInfo();
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::SetVoWifiDetectPeriod(int)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::GetVoWifiDetectPeriod(int &period)
+{
+    period = 0;
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::GetMultiLinkedInfo(std::vector<WifiLinkedInfo> &infos)
+{
+    infos.clear();
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::SetWifiRestrictedList(const std::vector<WifiRestrictedInfo> &)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::IsRandomMacDisabled(bool &isRandomMacDisabled)
+{
+    isRandomMacDisabled = false;
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::SetRandomMacDisabled(bool)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::StartPortalCertification()
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::IsHeldWifiProtectRef(const std::string &, bool &isHoldProtect)
+{
+    isHoldProtect = false;
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::GetDisconnectedReason(DisconnectedReason &reason)
+{
+    reason = DisconnectedReason::DISC_REASON_DEFAULT;
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::GetSignalPollInfoArray(std::vector<WifiSignalPollInfo> &infos, int)
+{
+    infos.clear();
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::IsFeatureSupported(long, bool &isSupported)
+{
+    isSupported = false;
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::StartRoamToNetwork(int, std::string, bool)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiDeviceProxy::StartConnectToUserSelectNetwork(int, std::string, bool)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
 }  // namespace Wifi
 }  // namespace OHOS

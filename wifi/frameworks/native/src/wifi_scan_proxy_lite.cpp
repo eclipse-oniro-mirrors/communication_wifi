@@ -480,5 +480,26 @@ void WifiScanProxy::OnRemoteDied(void)
     remoteDied_ = true;
     g_wifiScanCallbackStub.SetRemoteDied(true);
 }
+
+bool WifiScanProxy::IsRemoteDied(void)
+{
+    return remoteDied_;
+}
+
+ErrCode WifiScanProxy::SetScanOnlyAvailable(bool)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiScanProxy::GetScanOnlyAvailable(bool &bScanOnlyAvailable)
+{
+    bScanOnlyAvailable = false;
+    return WIFI_OPT_NOT_SUPPORTED;
+}
+
+ErrCode WifiScanProxy::StartWifiPnoScan(bool, int, int)
+{
+    return WIFI_OPT_NOT_SUPPORTED;
+}
 }  // namespace Wifi
 }  // namespace OHOS

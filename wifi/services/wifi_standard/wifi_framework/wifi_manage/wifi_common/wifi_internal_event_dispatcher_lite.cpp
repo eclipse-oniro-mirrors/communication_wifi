@@ -40,6 +40,9 @@ WifiInternalEventDispatcher::~WifiInternalEventDispatcher()
 
 int WifiInternalEventDispatcher::Init()
 {
+    if (mBroadcastThread.joinable()) {
+        return 0;
+    }
     /* first init system notify service client here ! */
 
     mBroadcastThread = std::thread(WifiInternalEventDispatcher::Run, std::ref(*this));
@@ -60,19 +63,24 @@ int WifiInternalEventDispatcher::SetSingleStaCallback(const std::shared_ptr<IWif
         WIFI_LOGE("SetSingleStaCallback: Not find event! eventName:%{public}s", eventName.c_str());
         return 1;
     }
-    mStaSingleCallbackEvent.emplace(iter->second);
-    mStaSingleCallback = callback;
+    {
+        std::unique_lock<std::mutex> lock(mMutex);
+        mStaSingleCallbackEvent.emplace(iter->second);
+        mStaSingleCallback = callback;
+    }
     return 0;
 }
 
 std::shared_ptr<IWifiDeviceCallBack> WifiInternalEventDispatcher::GetSingleStaCallback() const
 {
+    std::unique_lock<std::mutex> lock(mMutex);
     return mStaSingleCallback;
 }
 
-std::unordered_set<int>& WifiInternalEventDispatcher::GetStaSingleCallbackEvent()
+bool WifiInternalEventDispatcher::HasStaCallbackEvent(int msgCode) const
 {
-    return mStaSingleCallbackEvent;
+    std::unique_lock<std::mutex> lock(mMutex);
+    return mStaSingleCallbackEvent.count(msgCode) != 0;
 }
 
 int WifiInternalEventDispatcher::SetSingleScanCallback(const std::shared_ptr<IWifiScanCallback> &callback,
@@ -83,19 +91,24 @@ int WifiInternalEventDispatcher::SetSingleScanCallback(const std::shared_ptr<IWi
         WIFI_LOGE("SetSingleScanCallback: Not find event! eventName:%{public}s", eventName.c_str());
         return 1;
     }
-    mScanSingleCallbackEvent.emplace(iter->second);
-    mScanSingleCallback = callback;
+    {
+        std::unique_lock<std::mutex> lock(mMutex);
+        mScanSingleCallbackEvent.emplace(iter->second);
+        mScanSingleCallback = callback;
+    }
     return 0;
 }
 
 std::shared_ptr<IWifiScanCallback> WifiInternalEventDispatcher::GetSingleScanCallback() const
 {
+    std::unique_lock<std::mutex> lock(mMutex);
     return mScanSingleCallback;
 }
 
-std::unordered_set<int>& WifiInternalEventDispatcher::GetScanSingleCallbackEvent()
+bool WifiInternalEventDispatcher::HasScanCallbackEvent(int msgCode) const
 {
-    return mScanSingleCallbackEvent;
+    std::unique_lock<std::mutex> lock(mMutex);
+    return mScanSingleCallbackEvent.count(msgCode) != 0;
 }
 
 int WifiInternalEventDispatcher::AddBroadCastMsg(const WifiEventCallbackMsg &msg)
@@ -144,8 +157,8 @@ void WifiInternalEventDispatcher::DealStaCallbackMsg(
             break;
     }
 
-    auto staSingleCallbackEvent = instance.GetStaSingleCallbackEvent();
-    if (staSingleCallbackEvent.count(msg.msgData) == 0) {
+    // The registered events are message codes; the state value is not one of them.
+    if (!instance.HasStaCallbackEvent(msg.msgCode)) {
         WIFI_LOGI("WifiInternalEventDispatcher:: Not registered callback event! msg.msgCode:%{public}d", msg.msgCode);
         return;
     }
@@ -190,8 +203,8 @@ void WifiInternalEventDispatcher::DealScanCallbackMsg(
             break;
     }
 
-    auto scanSingleCallbackEvent = instance.GetScanSingleCallbackEvent();
-    if (scanSingleCallbackEvent.count(msg.msgData) == 0) {
+    // Like the STA callbacks, the registered scan events are message codes.
+    if (!instance.HasScanCallbackEvent(msg.msgCode)) {
         WIFI_LOGI("WifiInternalEventDispatcher:: Not registered callback event! msg.msgCode:%{public}d", msg.msgCode);
         return;
     }

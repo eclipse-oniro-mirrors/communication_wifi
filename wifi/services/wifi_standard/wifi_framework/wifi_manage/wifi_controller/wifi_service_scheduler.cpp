@@ -56,6 +56,16 @@ namespace Wifi {
 constexpr const char* WIFI_SELFCURE_PROP_CONFIG = "const.wifi.selfcure";
 constexpr const int32_t WIFI_SELFCURE_PROP_SIZE = 16;
 DEFINE_WIFILOG_LABEL("WifiServiceScheduler");
+
+static void LogStaServiceLoadFailed()
+{
+#ifdef OHOS_ARCH_LITE
+    // No STA service is loaded into this process on lite, see WifiServiceManager::LoadStaService.
+    WIFI_LOGI("StartWifiStaService: no %{public}s service in this process on lite", WIFI_SERVICE_STA);
+#else
+    WIFI_LOGE("StartWifiStaService Load %{public}s service failed!", WIFI_SERVICE_STA);
+#endif
+}
 WifiServiceScheduler &WifiServiceScheduler::GetInstance()
 {
     static WifiServiceScheduler gWifiServiceScheduler;
@@ -436,7 +446,12 @@ ErrCode WifiServiceScheduler::PreStartWifi(int instId, std::string &staIfName)
 ErrCode WifiServiceScheduler::PostStartWifi(int instId)
 {
     if (StartWifiStaService(instId) == WIFI_OPT_FAILED) {
+#ifdef OHOS_ARCH_LITE
+        // No STA service is loaded into this process on lite, see WifiServiceManager::LoadStaService.
+        WIFI_LOGI("StartWifiStaService: no STA service in this process on lite, instId:%{public}d", instId);
+#else
         WIFI_LOGE("StartWifiStaService failed!");
+#endif
     }
     WifiManager::GetInstance().GetWifiStaManager()->StopUnloadStaSaTimer();
 #ifdef FEATURE_P2P_SUPPORT
@@ -460,7 +475,7 @@ ErrCode WifiServiceScheduler::PostStartWifi2(int instId)
 ErrCode WifiServiceScheduler::StartWifiStaService(int instId)
 {
     if (WifiServiceManager::GetInstance().CheckAndEnforceService(WIFI_SERVICE_STA, instId) < 0) {
-        WIFI_LOGE("StartWifiStaService Load %{public}s service failed!", WIFI_SERVICE_STA);
+        LogStaServiceLoadFailed();
         return WIFI_OPT_FAILED;
     }
     WIFI_LOGD("StartWifiStaService GetStaServiceInst instId:%{public}d", instId);
